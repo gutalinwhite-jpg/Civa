@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: last-kingdom
+    runtime: static
+    buildCommand: echo ok
+    staticPublishPath: .
