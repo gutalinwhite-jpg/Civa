@@ -1,0 +1,176 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Civilizations: The Last Kingdom</title><style>body{margin:0;background:#1c2430;color:#efe6d2;font:13px Georgia,serif;text-align:center}main{max-width:520px;margin:auto}
+canvas{display:block;width:auto;max-width:100%;height:56vh;margin:auto}#top,#bot{padding:4px}
+#hand{display:flex;gap:6px;overflow-x:auto;padding:8px 6px}
+#hand button{flex:0 0 104px;min-height:128px;position:relative;background:#efe6d2;color:#1c2430;border:3px solid #9a9483;border-radius:10px;font:inherit;padding:14px 3px 4px;display:flex;flex-direction:column;align-items:center}
+#hand .mid{border-color:#3f6fb5}#hand .rare{border-color:#c99a2e}#hand .dev{background:#d5e0d0}#hand .off{filter:grayscale(1) brightness(.65)}#hand .on{border-color:#e4572e;background:#fff}
+i{font-style:normal;font-size:28px}span{font-size:11px}em{position:absolute;top:2px;right:6px;font-weight:bold;font-size:15px}
+#endturn,.screen button{font:17px Georgia;padding:11px 22px;border-radius:8px;border:2px solid #b99a55;background:#2d3a4c;color:#efe6d2}#endturn:disabled{opacity:.4}
+.screen{position:fixed;inset:0;background:#1c2430f2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px}[hidden]{display:none!important}
+#end{animation:in .8s both}@keyframes in{from{opacity:0;transform:scale(1.2)}}</style><main><div id="top"></div><canvas width="700" height="900"></canvas><div id="bot"></div><div id="hint"></div><div id="hand"></div><button id="endturn" onclick="endTurn()">Завершить ход</button></main>
+<div id="menu" class="screen"><h1>Civilizations: The Last Kingdom</h1><p>Одна карта за ход. Разрушьте замок или первыми выйдите в космос.</p><button onclick="start('ru',false)">Россия против бота</button><button onclick="start('fr',false)">Франция против бота</button><button onclick="start('ru',true)">Два игрока на одном телефоне</button></div>
+<div id="pass" class="screen" hidden><h2>Передайте телефон сопернику</h2><button onclick="ready()">Я готов</button></div>
+<div id="end" class="screen" hidden><h1 id="res"></h1><button onclick="location.reload()">В меню</button></div><script>
+const CFG={castle:120,wall:30,maxE:10,hand:7,launchTurns:3,launchBreak:20,
+eras:['Поселение','Город','Индустриальная','Технологическая','Космическая'],eraCost:[3,4,5,6],spaceCost:[7,8,9,10],
+spaceNames:['Космодром','Ракета','Подготовка','Запуск'],
+civs:{ru:{name:'Россия',perk:'Стойкость: здоровье войск +5%',hp:1.05,build:0,color:'#b8433a'},
+fr:{name:'Франция',perk:'Инженеры: стройка и ремонт +10',hp:1,build:10,color:'#3f6fb5'}},
+units:{soldier:{name:'Рота',hp:20,dmg:5,range:1,step:1},tank:{name:'Танк',hp:5,dmg:10,range:1.5,step:1},
+arty:{name:'Артиллерия',hp:10,dmg:15,range:2.5,step:.5},fighter:{name:'Истребитель',hp:8,dmg:10,range:2,step:1.5,air:1},
+bomber:{name:'Бомбардировщик',hp:10,dmg:10,range:9,step:0,air:1},guard:{name:'Гвардия',hp:35,dmg:10,range:1,step:1}},
+// n название, c цена, e эпоха, w копий в колоде, u юнит, l нужна дорога, civ только для страны
+cards:{soldier:{n:'Рота солдат',c:2,e:1,w:4,u:'soldier',l:1,i:'⚔️'},tank:{n:'Танк',c:3,e:3,w:3,u:'tank',l:1,i:'🛡️'},
+arty:{n:'Артиллерия',c:4,e:2,w:2,u:'arty',l:1,i:'💥'},fighter:{n:'Истребитель',c:4,e:3,w:2,u:'fighter',l:1,i:'✈️'},
+bomber:{n:'Бомбардировщик',c:5,e:4,w:1,u:'bomber',l:1,i:'🛩️',d:'Массовый удар по всем врагам и замку'},
+militia:{n:'Ополчение',c:4,e:1,w:1,civ:'ru',l:1,i:'🪓',d:'Две роты на одну дорогу'},
+katyusha:{n:'Катюша',c:5,e:2,w:1,civ:'ru',l:1,i:'🎆',d:'10 урона всем врагам на дороге'},
+guard:{n:'Гвардия',c:3,e:1,w:3,civ:'fr',u:'guard',l:1,i:'🎖️'},
+vauban:{n:'Форт Вобана',c:4,e:2,w:2,civ:'fr',i:'⭐',d:'Стена +15 и башня'},
+wall:{n:'Укрепление',c:2,e:1,w:3,i:'🧱',d:'Стена +10'},wall2:{n:'Бастион',c:4,e:2,w:1,i:'🏯',d:'Стена +20'},
+repair:{n:'Экстренный ремонт',c:3,e:1,w:2,i:'🔧',d:'Замок +20'},tower:{n:'Башня',c:3,e:2,w:2,i:'🏰',d:'Стреляет каждый ваш ход, максимум 2'},
+shield:{n:'Энергощит',c:4,e:4,w:1,i:'🔵',d:'Поглощает 30 урона'},
+mob:{n:'Мобилизация',c:1,e:1,w:2,i:'📯',d:'Ещё 2 карты в этом ходу'},
+science:{n:'Научный прорыв',c:1,e:1,w:2,i:'🔬',d:'Следующая эпоха дешевле на 2'},
+bombard:{n:'Бомбардировка',c:4,e:2,w:1,i:'☄️',d:'10 урона всем войскам обеих сторон'},
+storm:{n:'Буря',c:6,e:2,w:1,i:'🌪️',d:'Уничтожает все войска на поле'}}};
+</script>
+<script>
+// Пошаговый движок. pos: 0 = дом игрока 0, 4 = дом игрока 1
+const Game={
+create(a,b){const s={turn:0,n:1,winner:null,units:[],fx:[],t:0,p:[a,b].map(civ=>({civ,energy:0,castle:CFG.castle,wall:CFG.wall,shield:0,towers:0,era:1,off:0,space:0,launch:0,taken:0,acts:1,hand:[],deck:[]}))};
+s.p.forEach(p=>{for(let i=0;i<3;i++)this.draw(p)});this.begin(s);return s},
+draw(p){if(!p.deck.length){for(const[k,c]of Object.entries(CFG.cards))if(!c.civ||c.civ===p.civ)for(let i=0;i<c.w;i++)p.deck.push(k);p.deck.sort(()=>Math.random()-.5)}
+const k=p.deck.pop();if(p.hand.length>=CFG.hand)p.hand.shift();p.hand.push(k)},
+fx(s,o){s.fx.push({start:s.t+(o.wait||0),dur:.5,...o})},
+spawn(s,side,type,lane,off=0){const d=CFG.units[type],hp=Math.round(d.hp*CFG.civs[s.p[side].civ].hp);s.units.push({side,type,lane,pos:side?3.5+off:.5-off,hp,max:hp})},
+can(s,k){const p=s.p[s.turn],c=CFG.cards[k];return s.winner===null&&p.acts>0&&p.energy>=c.c&&p.era>=c.e&&!(k==='tower'&&p.towers>1)},
+hurt(s,u,d,wait=0){u.hp-=d;this.fx(s,{type:'boom',u,wait})},
+play(s,i,lane=0){const side=s.turn,p=s.p[side],k=p.hand[i];if(!k||!this.can(s,k))return false;const c=CFG.cards[k],b=CFG.civs[p.civ].build;
+p.energy-=c.c;p.acts--;p.hand.splice(i,1);
+if(c.u)this.spawn(s,side,c.u,lane);
+else if(k==='militia'){this.spawn(s,side,'soldier',lane);this.spawn(s,side,'soldier',lane,.35)}
+else if(k==='katyusha')s.units.forEach(u=>{if(u.side!==side&&u.lane===lane)this.hurt(s,u,10)});
+else if(k==='wall'||k==='wall2')p.wall+=(k==='wall'?10:20)+b;
+else if(k==='vauban'){p.wall+=15+b;p.towers=Math.min(2,p.towers+1)}
+else if(k==='repair')p.castle=Math.min(CFG.castle,p.castle+20+b);
+else if(k==='tower')p.towers++;else if(k==='shield')p.shield=30;else if(k==='mob')p.acts+=2;else if(k==='science')p.off=2;
+else s.units.forEach(u=>this.hurt(s,u,k==='storm'?999:10));
+s.units=s.units.filter(u=>u.hp>0);return true},
+price(p){return p.era<5?Math.max(1,CFG.eraCost[p.era-1]-p.off):null},
+advance(s){const p=s.p[s.turn],c=this.price(p);if(s.winner!==null||!p.acts||c===null||p.energy<c)return false;p.energy-=c;p.acts--;p.era++;p.off=0;p.wall+=10;this.fx(s,{type:'text',text:'Новая эпоха: '+CFG.eras[p.era-1],dur:1.5});return true},
+space(s){const p=s.p[s.turn],c=CFG.spaceCost[p.space];if(s.winner!==null||!p.acts||p.era<5||p.launch||p.energy<c)return false;p.energy-=c;p.acts--;if(++p.space===4){p.launch=CFG.launchTurns;p.taken=0}return true},
+siege(s,side,d){const p=s.p[side];let a=Math.min(p.shield,d);p.shield-=a;d-=a;p.taken+=d;a=Math.min(p.wall,d);p.wall-=a;d-=a;p.castle=Math.max(0,p.castle-d);
+if(p.launch&&p.taken>=CFG.launchBreak){p.launch=0;p.space=2;this.fx(s,{type:'text',text:'Запуск сорван!',dur:2})}
+if(!p.castle&&s.winner===null)s.winner=1-side},
+end(s){if(s.winner!==null)return;s.turn=1-s.turn;s.n++;this.begin(s)},
+// Начало хода: ракета, башни, войска, затем карта и энергия
+begin(s){const side=s.turn,p=s.p[side],home=side?4:0,goal=4-home,dir=side?-1:1;let wait=0;
+if(p.launch&&--p.launch===0){s.winner=side;s.rocket=true;return}
+const foe=s.units.find(u=>u.side!==side&&Math.abs(u.pos-home)<=1.5);
+if(p.towers&&foe){this.fx(s,{type:'shot',from:{pos:home,lane:foe.lane},to:foe});this.hurt(s,foe,5*p.towers,.3)}
+for(const u of s.units.filter(u=>u.side===side)){if(u.hp<=0||s.winner!==null)continue;const d=CFG.units[u.type];
+if(u.type==='bomber'){const to={pos:goal,lane:u.lane};this.fx(s,{type:'shot',from:u,to,wait});s.units.forEach(e=>{if(e.side!==side)this.hurt(s,e,d.dmg,wait+.4)});this.fx(s,{type:'boom',u:to,wait:wait+.4});this.siege(s,1-side,20);u.hp=0;continue}
+const target=()=>s.units.find(e=>e.side!==side&&e.hp>0&&e.lane===u.lane&&Math.abs(e.pos-u.pos)<=d.range&&(!CFG.units[e.type].air||d.air||d.range<=1));
+let e=target();
+if(!e&&Math.abs(goal-u.pos)>d.range){u.pos+=dir*Math.min(d.step,Math.abs(goal-u.pos)-.5);e=target()}
+if(e){this.fx(s,{type:'shot',from:u,to:e,wait});this.hurt(s,e,d.dmg,wait+.3);wait+=.3}
+else if(Math.abs(goal-u.pos)<=d.range){const to={pos:goal,lane:u.lane};this.fx(s,{type:'shot',from:u,to,wait});this.fx(s,{type:'boom',u:to,wait:wait+.3});this.siege(s,1-side,d.dmg);wait+=.3}}
+s.units=s.units.filter(u=>u.hp>0);this.draw(p);p.energy=Math.min(CFG.maxE,p.energy+p.era);p.acts=1}};
+const Bot={step(s){const p=s.p[s.turn],me=s.turn;const n=l=>s.units.filter(u=>u.lane===l&&u.side!==me).length-s.units.filter(u=>u.lane===l&&u.side===me).length;
+const lane=n(0)===n(1)?Math.random()*2|0:n(0)>n(1)?0:1,danger=n(lane)>1||s.p[1-me].launch;
+if(!danger&&(Game.advance(s)||Game.space(s)))return true;
+const score=k=>{const c=CFG.cards[k];if(!Game.can(s,k))return 0;if(k==='storm'||k==='bombard')return n(0)+n(1)>1?9:0;if(k==='katyusha')return n(lane)>0?8:0;if(k==='repair')return p.castle<90?7:0;
+if(!danger&&p.era<5&&Math.random()<.35)return 0;return c.u||k==='militia'?5+Math.random()*2:k==='mob'?(p.energy>4?6:0):2+Math.random()};
+const b=p.hand.map((k,i)=>[score(k),i]).sort((a,b)=>b[0]-a[0])[0];return !!b&&b[0]>0&&Game.play(s,b[1],lane)}};
+</script>
+<script>
+// 2.5D отрисовка на Canvas (всё рисуется кодом)
+const Render={LY:[360,490],X:x=>150+x*.9,
+poly(c,col,pts){c.fillStyle=col;c.beginPath();pts.forEach((q,i)=>i?c.lineTo(...q):c.moveTo(...q));c.fill()},
+box(c,col,x,y,w,h){c.fillStyle=col;c.fillRect(x,y,w,h);c.fillStyle='#0004';c.fillRect(x+w*.65,y,w*.35,h)},
+bg(c,t){const g=c.createLinearGradient(0,0,0,600);g.addColorStop(0,'#8fa9bf');g.addColorStop(.45,'#d9cdb4');g.addColorStop(1,'#56704a');c.fillStyle=g;c.fillRect(0,0,1200,600);
+this.poly(c,'#7b8a96',[[0,270],[180,110],[330,230],[520,90],[700,240],[880,130],[1050,220],[1200,100],[1200,300],[0,300]]);
+this.poly(c,'#5f7260',[[0,300],[250,210],[480,280],[760,200],[1000,280],[1200,220],[1200,330],[0,330]]);
+this.poly(c,'#6d8552',[[0,285],[1200,285],[1200,600],[0,600]]);
+this.poly(c,'#3d7895',[[570,285],[630,285],[680,600],[520,600]]);
+c.fillStyle='#ffffff55';for(let i=0;i<14;i++)c.fillRect(575+Math.sin(i*5)*30,300+(i*23+t*30)%290,22,2);
+for(const y of this.LY){this.poly(c,'#b9a27a',[[140,y-6],[1060,y-6],[1060,y+22],[140,y+22]]);this.box(c,'#938c80',515,y-14,170,42);c.fillStyle='#c9c2b3';c.fillRect(515,y-18,170,7)}},
+castle(c,p,side,t){const ru=p.civ==='ru',e=p.era,x=side?1105:95,h=80+e*16;c.save();c.translate(x,430);
+const main=e>=4?'#8fb3c4':ru?'#a9463a':'#cbbfa6',roof=ru?'#3e6b52':'#3f5d8c';
+for(const dx of[-72,42]){this.box(c,main,dx,-h*.8,32,h*.8+50);this.poly(c,roof,[[dx-5,-h*.8],[dx+16,-h*.8-(ru?52:40)],[dx+37,-h*.8]])}
+this.box(c,main,-42,-h,84,h+50);
+if(ru&&e<4){c.fillStyle='#d8a93a';c.beginPath();c.arc(0,-h-20,22,0,7);c.fill();this.poly(c,'#d8a93a',[[-14,-h-34],[0,-h-62],[14,-h-34]])}
+else this.poly(c,roof,[[-48,-h],[0,-h-(e>=4?80:55)],[48,-h]]);
+c.fillStyle=e>=3?'#ffe08a':'#33261f';for(let r=0;r<e+1;r++)for(const wx of[-26,-5,16])c.fillRect(wx,-h+14+r*26,9,13);
+if(e===3){this.box(c,'#6b4a3c',-100,-60,18,110);c.fillStyle='#ddd8';for(let i=0;i<3;i++){c.beginPath();c.arc(-91,-75-(t*25+i*25)%75,9+i*3,0,7);c.fill()}}
+const rows=Math.ceil(p.wall/20);for(let r=0;r<rows;r++)for(let i=0;i<9;i++){c.fillStyle=ru?'#8e3b30':'#a89c84';c.fillRect(-90+i*20+(r%2)*6,50-r*15,18,13)}
+for(let i=0;i<p.towers;i++){const tx=(side?-1:1)*(100+i*4),ty=i?70:-70;this.box(c,main,tx-14,ty-50,28,65);this.poly(c,roof,[[tx-18,ty-50],[tx,ty-78],[tx+18,ty-50]])}
+if(p.shield>0){c.strokeStyle='#7fd8ffcc';c.lineWidth=4;c.beginPath();c.ellipse(0,-30,120,170,0,0,7);c.stroke()}
+if(p.space){const sx=side?20:-20,up=p.done?(t-p.done)*140:0;this.box(c,'#555f66',sx-30,-h-90,60,8);if(p.space>1){this.box(c,'#eee',sx-9,-h-160-up,18,70);this.poly(c,'#c33',[[sx-9,-h-160-up],[sx,-h-185-up],[sx+9,-h-160-up]]);if(up)this.poly(c,'#fa3',[[sx-9,-h-90-up],[sx,-h-40-up],[sx+9,-h-90-up]])}}
+c.restore()},
+unit(c,s,u,t){const col=CFG.civs[s.p[u.side].civ].color,d=CFG.units[u.type],x=this.X(u.x),y=this.LY[u.lane]+(d.air?-90+Math.sin(t*4+u.x)*5:0),m=u.side?-1:1;
+c.fillStyle='#0003';c.beginPath();c.ellipse(x,this.LY[u.lane]+16,24,6,0,0,7);c.fill();c.save();c.translate(x,y);c.scale(m,1);
+if(d.air){const b=u.type==='bomber'?1.4:1;c.scale(b,b);this.poly(c,col,[[-24,-5],[26,0],[-24,7]]);this.poly(c,'#444',[[-6,0],[-18,-20],[8,0],[-18,20]])}
+else if(u.type==='tank'){this.box(c,'#333',-22,4,44,12);this.box(c,col,-18,-6,36,12);this.box(c,col,-8,-17,20,12);this.box(c,'#333',10,-14,22,5)}
+else if(u.type==='arty'){this.poly(c,'#444',[[-6,0],[24,-22],[29,-17],[2,5]]);this.box(c,col,-16,-2,22,12);c.fillStyle='#222';c.beginPath();c.arc(-6,11,8,0,7);c.fill()}
+else for(let i=0;i<3;i++){const px=-16+i*14,py=Math.sin(t*9+i*2)*2;this.box(c,col,px,-8+py,9,18);c.fillStyle=u.type==='guard'?'#e8c45a':'#e3bd99';c.beginPath();c.arc(px+4,-13+py,5,0,7);c.fill();this.box(c,'#333',px+6,-6+py,13,2)}
+c.restore();c.globalAlpha=u.arm>0?.6:1;c.fillStyle='#000a';c.fillRect(x-24,y-37,48,6);c.fillStyle=col;c.fillRect(x-23,y-36,46*u.hp/u.max,4);
+c.fillStyle='#fff';c.font='10px sans-serif';c.textAlign='center';c.fillText(`${d.name} ${Math.ceil(u.hp)}❤ ${d.dmg}⚔`,x,y-41);c.globalAlpha=1},
+draw(c,s,t){this.bg(c,t);s.p.forEach((p,i)=>{if(s.rocket&&s.winner===i)p.done??=t;this.castle(c,p,i,t)});
+[...s.units].sort((a,b)=>a.lane-b.lane).forEach(u=>this.unit(c,s,u,t));
+for(const f of s.fx){if(f.type==='shot'){const k=1-f.life/.25,y0=this.LY[f.l0]-(f.a0?90:8),y1=this.LY[f.l1]-(f.a1?90:8),x=this.X(f.x0+(f.x1-f.x0)*k),y=y0+(y1-y0)*k;c.fillStyle='#ffd45e';c.beginPath();c.arc(x,y,4,0,7);c.fill()}
+else if(f.type==='boom'){const r=(.6-f.life)*70+5;c.fillStyle=`rgba(255,${120+f.life*200|0},40,${f.life*1.4})`;c.beginPath();c.arc(this.X(f.x),this.LY[f.lane],r,0,7);c.fill()}
+else{c.fillStyle='#fff';c.font='bold 26px Georgia';c.textAlign='center';c.fillText(f.type==='era'?'Новая эпоха: '+CFG.eras[s.p[f.side].era-1]:'Запуск сорван!',f.side?930:270,110)}}}};
+</script>
+<script>
+// Вертикальное поле: ваша сторона снизу
+Object.assign(Render,{view:0,
+xy(o){const pos=this.view?4-o.pos:o.pos;return[o.lane?480:220,710-pos*130]},
+bg(c,t){c.fillStyle='#6d8552';c.fillRect(0,0,700,900);
+this.poly(c,'#7f9660',[[0,0],[700,0],[700,250],[0,300]]);
+this.poly(c,'#3d7895',[[0,420],[700,400],[700,490],[0,510]]);
+c.fillStyle='#fff5';for(let i=0;i<20;i++)c.fillRect((i*97+t*25)%700,430+(i*13)%55,24,2);
+for(const x of[220,480]){c.fillStyle='#b9a27a';c.fillRect(x-28,180,56,540);this.box(c,'#938c80',x-45,400,90,110)}
+for(let i=0;i<26;i++){const x=i%2?30+(i*37)%110:570+(i*53)%110,y=250+(i*71)%430;this.poly(c,'#3f5d3a',[[x-12,y],[x,y-30],[x+12,y]])}},
+base(c,p,side,y,t){const x=side?1105:95;c.save();c.translate(350,y);c.scale(.85,.85);c.translate(-x,-430);this.castle(c,p,side,t);c.restore()},
+unit(c,s,u,t,dt){const ru=s.p[u.side].civ==='ru',col=CFG.civs[s.p[u.side].civ].color,d=CFG.units[u.type];
+u.v=u.v===undefined?u.pos:u.v+(u.pos-u.v)*Math.min(1,dt*4);
+let[x,y]=this.xy({pos:u.v,lane:u.lane});x+=(s.units.filter(o=>o.lane===u.lane&&o.side===u.side).indexOf(u)%3-1)*42;if(d.air)y+=Math.sin(t*3+x)*6-30;
+c.save();c.translate(x,y);
+if(d.air){const b=u.type==='bomber'?1.4:1;c.scale(b,b*(u.side===this.view?1:-1));this.poly(c,col,[[-5,18],[0,-26],[5,18]]);this.poly(c,'#444',ru?[[-24,10],[0,-8],[24,10]]:[[-20,14],[0,-14],[20,14]])}
+else if(u.type==='tank'){this.box(c,'#333',-20,-16,9,34);this.box(c,'#333',11,-16,9,34);this.box(c,col,-12,-14,24,30);c.fillStyle='#222';c.fillRect(-3,u.side===this.view?-28:4,6,24);c.fillStyle=col;if(ru){c.beginPath();c.arc(0,2,11,0,7);c.fill();c.stroke()}else{this.box(c,col,-10,-7,20,18);c.strokeRect(-10,-7,20,18)}}
+else if(u.type==='arty'){c.fillStyle='#222';c.fillRect(-4,-24,8,30);this.box(c,col,-14,0,28,14);for(const w of[-15,15]){c.beginPath();c.arc(w,10,8,0,7);c.fill()}}
+else for(let i=0;i<3;i++){const px=-16+i*13,py=Math.sin(t*5+i*2)*2;this.box(c,col,px,-4+py,10,18);c.fillStyle='#e3bd99';c.beginPath();c.arc(px+5,-9+py,5,0,7);c.fill();
+if(ru){c.fillStyle='#4f5d3a';c.beginPath();c.arc(px+5,-11+py,6,3.14,0);c.fill()}else this.box(c,u.type==='guard'?'#e8c45a':'#1f2f55',px,-18+py,10,7)}
+c.restore();c.fillStyle='#000a';c.fillRect(x-22,y+22,44,6);c.fillStyle=col;c.fillRect(x-21,y+23,42*u.hp/u.max,4);
+c.fillStyle='#fff';c.font='bold 13px sans-serif';c.textAlign='center';c.fillText(`${Math.ceil(u.hp)}❤ ${d.dmg}⚔`,x,y+42)},
+draw(c,s,t,dt){this.bg(c,t);const v=this.view;if(s.rocket)s.p[s.winner].done??=t;
+this.base(c,s.p[1-v],1-v,190,t);this.base(c,s.p[v],v,820,t);
+s.units.forEach(u=>this.unit(c,s,u,t,dt));
+for(const f of s.fx){const k=(s.t-f.start)/f.dur;if(k<0||k>1)continue;
+if(f.type==='shot'){const a=this.xy(f.from),b=this.xy(f.to);c.fillStyle='#ffd45e';c.beginPath();c.arc(a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k-Math.sin(k*3.14)*50,7,0,7);c.fill()}
+else if(f.type==='boom'){const[x,y]=this.xy(f.u);c.fillStyle=`rgba(255,${200-k*120|0},40,${1-k})`;c.beginPath();c.arc(x,y,10+k*40,0,7);c.fill()}
+else{c.fillStyle='#fff';c.font='bold 34px Georgia';c.textAlign='center';c.fillText(f.text,350,465)}}}});
+</script>
+<script>
+const $=q=>document.querySelector(q),ctx=$('canvas').getContext('2d');
+let S=null,two=false,sel=null,busy=false,last=0,audio;
+function beep(f){audio??=new AudioContext();const o=audio.createOscillator(),g=audio.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.08,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.2);o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+.2)}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+function start(civ,pvp){two=pvp;S=Game.create(civ,civ==='ru'?'fr':'ru');Render.view=0;sel=null;busy=false;$('#menu').hidden=true;hud()}
+function info(p,label){const c=CFG.civs[p.civ];return`<b style="color:${c.color}">${label} ${c.name}</b> · ${CFG.eras[p.era-1]}<br>🏰 ${p.castle} 🧱 ${p.wall} 🔵 ${p.shield} ⚡ ${p.energy}${p.launch?` · 🚀 старт через ${p.launch}`:''}<br><small>${c.perk}</small>`}
+function btn(icon,name,cost,desc,ok,fn,cls=''){const b=document.createElement('button');b.className=cls+(ok?'':' off');b.innerHTML=`<em>${cost??'✓'}</em><i>${icon}</i><b>${name}</b><span>${desc}</span>`;b.onclick=()=>{if(!busy&&ok){fn();beep(440);hud()}else if(!busy){$('#hint').textContent=name+': '+desc}};$('#hand').append(b)}
+function hud(){const v=Render.view,p=S.p[v],mine=S.turn===v&&!busy;$('#top').innerHTML=info(S.p[1-v],two?'Соперник:':'Бот:');$('#bot').innerHTML=info(p,'Вы:')+` · колода ${p.deck.length}`;
+$('#hand').innerHTML='';
+p.hand.forEach((k,i)=>{const c=CFG.cards[k],u=c.u&&CFG.units[c.u];btn(c.i,c.n,c.c,(c.d||`${u.hp}❤ ${u.dmg}⚔`)+(p.era<c.e?` · эпоха ${c.e}`:''),mine&&Game.can(S,k),()=>{if(c.l)sel=sel===i?null:i;else{Game.play(S,i);sel=null}},(c.w<2?'rare':c.w<3?'mid':'')+(sel===i?' on':''))});
+const e=Game.price(p);btn('🏛️','Развитие',e,e?'Новая эпоха':'Максимум',mine&&p.acts>0&&e&&p.energy>=e,()=>Game.advance(S),'dev');
+const sc=CFG.spaceCost[p.space];btn('🚀',CFG.spaceNames[p.space]||'Старт',sc,p.era<5?'Нужна эпоха 5':'Космопрограмма',mine&&p.acts>0&&p.era>4&&!p.launch&&p.energy>=sc,()=>Game.space(S),'dev');
+$('#endturn').disabled=!mine;$('#hint').textContent=sel!==null?'Коснитесь левой или правой дороги':mine?`Ход ${S.n}: доступно действий ${p.acts}`:'Ход противника…';check()}
+function check(){if(S.winner===null||!$('#end').hidden)return;$('#res').textContent=(two?'Победила '+CFG.civs[S.p[S.winner].civ].name:S.winner?'Поражение':'Победа!')+(S.rocket?': космос покорён':': замок разрушен');$('#end').style.animationDelay=S.rocket?'2.5s':'0s';$('#end').hidden=false}
+async function endTurn(){if(busy||S.winner!==null)return;busy=true;sel=null;Game.end(S);beep(200);hud();await wait(2000);
+if(!two&&S.turn===1&&S.winner===null){while(Bot.step(S)){beep(330);hud();await wait(800)}Game.end(S);beep(200);hud();await wait(2000)}
+if(two&&S.winner===null){$('#pass').hidden=false;return}busy=false;hud()}
+function ready(){$('#pass').hidden=true;Render.view=S.turn;S.units.forEach(u=>u.v=u.pos);busy=false;hud()}
+$('canvas').onclick=e=>{if(sel===null||busy)return;const r=e.target.getBoundingClientRect();Game.play(S,sel,e.clientX-r.left>r.width/2?1:0);sel=null;beep(520);hud()};
+(function loop(ms=0){const dt=Math.min(.1,(ms-last)/1000);last=ms;if(S){S.t+=dt;Render.draw(ctx,S,S.t,dt);S.fx=S.fx.filter(f=>S.t<f.start+f.dur)}requestAnimationFrame(loop)})();
+</script>
