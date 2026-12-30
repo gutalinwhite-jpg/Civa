@@ -1,1 +1,34 @@
-
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/><meta name="theme-color" content="#10151b"/>
+  <meta name="description" content="Civilizations: The Last Kingdom — карточная стратегическая дуэль России и Франции."/>
+  <title>Civilizations — The Last Kingdom</title>
+  <link rel="stylesheet" href="/style.css"/><script src="/socket.io/socket.io.js"></script>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar"><div class="brand"><div class="brand-mark">C</div><div><div class="brand-name">CIVILIZATIONS</div><div class="brand-sub">THE LAST KINGDOM · DUEL</div></div></div><div class="connection" id="connection"><i></i><span>Подключение…</span></div></header>
+    <section id="lobby" class="lobby">
+      <div class="hero"><div class="eyebrow">ДВЕ ЦИВИЛИЗАЦИИ · ОДНА ПОБЕДА</div><h1>Построй империю.<br/><em>Переживи соперника.</em></h1><p>Карточная стратегия, где стены становятся крепостями, армия выходит на поле, а технологии открывают путь к звёздам.</p><div class="civ-preview"><div class="civ-tile russia"><span>🇷🇺</span><b>РОССИЯ</b><small>Кремль · Стойкость</small></div><div class="vs">VS</div><div class="civ-tile france"><span>🇫🇷</span><b>ФРАНЦИЯ</b><small>Цитадель · Технологии</small></div></div></div>
+      <div class="panel lobby-panel"><div class="panel-heading">НАЧАТЬ ДУЭЛЬ</div><label>Ваше имя<input id="playerName" maxlength="20" placeholder="Например, Сергей" value="Игрок"/></label><div class="label-title">ВЫБЕРИТЕ ЦИВИЛИЗАЦИЮ</div><div class="civ-select"><button class="civ-choice selected" data-civ="Россия"><span>🇷🇺</span><b>Россия</b><small>Кремль и укрепления</small></button><button class="civ-choice" data-civ="Франция"><span>🇫🇷</span><b>Франция</b><small>Цитадели и развитие</small></button></div><button class="primary" id="createBtn">Создать комнату <span>→</span></button><div class="or">ИЛИ ПОДКЛЮЧИТЬСЯ К СОПЕРНИКУ</div><div class="join-row"><input id="roomCode" maxlength="5" placeholder="КОД КОМНАТЫ"/><button class="secondary" id="joinBtn">Войти</button></div><p class="hint">Один игрок создаёт комнату и отправляет код второму. Для теста достаточно двух телефонов.</p></div>
+      <div class="footer-note">ПЕРВАЯ ИГРА · ПРОТОТИП 0.1 · РЕЖИМ 1×1</div>
+    </section>
+    <section id="waiting" class="waiting hidden"><div class="waiting-symbol">⌛</div><div class="eyebrow">КОМНАТА СОЗДАНА</div><h2>Ожидаем соперника</h2><p>Отправьте этот код второму игроку</p><div class="room-code" id="createdCode">-----</div><button class="secondary" id="copyBtn">Скопировать код</button><button class="text-btn" id="backBtn">← Вернуться</button></section>
+    <section id="game" class="game hidden">
+      <div class="match-head"><div><div class="eyebrow">ПОЛЕ ПРОТИВОСТОЯНИЯ</div><div class="match-round" id="roundLabel">РАУНД 1</div></div><div class="turn-pill" id="turnPill">ОЖИДАНИЕ</div><button class="icon-btn" id="leaveBtn" title="Выйти">↗</button></div>
+      <div class="battlefield">
+        <article class="empire enemy" id="enemyEmpire"><div class="empire-head"><div class="flag" id="enemyFlag">🇫🇷</div><div class="empire-title"><b id="enemyName">Франция</b><small id="enemyEra">ЭПОХА I · ПОСЕЛЕНИЕ</small></div><span class="enemy-tag">СОПЕРНИК</span></div><div class="castle castle-enemy"><div class="tower t1"></div><div class="tower t2"></div><div class="keep">♜</div><div class="wall-line"></div></div><div class="stats"><div class="stat"><span>ЗАМОК</span><b id="enemyHp">100</b><div class="bar"><i id="enemyHpBar"></i></div></div><div class="stat"><span>СТЕНЫ</span><b id="enemyWall">40</b><div class="bar wallbar"><i id="enemyWallBar"></i></div></div><div class="stat"><span>ЩИТ</span><b id="enemyShield">0</b></div></div><div class="units" id="enemyUnits"></div></article>
+        <div class="battle-divider"><span>⚔</span><small>ЛИНИЯ ФРОНТА</small></div>
+        <article class="empire own" id="ownEmpire"><div class="empire-head"><div class="flag" id="ownFlag">🇷🇺</div><div class="empire-title"><b id="ownName">Россия</b><small id="ownEra">ЭПОХА I · ПОСЕЛЕНИЕ</small></div><span class="own-tag">ВАША ИМПЕРИЯ</span></div><div class="castle castle-own"><div class="tower t1"></div><div class="tower t2"></div><div class="keep">♜</div><div class="wall-line"></div></div><div class="stats"><div class="stat"><span>ЗАМОК</span><b id="ownHp">100</b><div class="bar"><i id="ownHpBar"></i></div></div><div class="stat"><span>СТЕНЫ</span><b id="ownWall">40</b><div class="bar wallbar"><i id="ownWallBar"></i></div></div><div class="stat"><span>ЩИТ</span><b id="ownShield">0</b></div></div><div class="units" id="ownUnits"></div></article>
+      </div>
+      <div class="resource-row"><div class="resource"><span>⚡</span><div><small>ЭНЕРГИЯ</small><b id="energy">1 / 10</b></div></div><div class="resource"><span>▤</span><div><small>КАРТ В КОЛОДЕ</small><b id="deckLeft">40</b></div></div><div class="resource"><span>▣</span><div><small>КАРТ В РУКЕ</small><b id="handCount">3</b></div></div></div>
+      <div class="hand-heading"><div><div class="eyebrow">ВАШИ ВОЗМОЖНОСТИ</div><h3>Карты действий</h3></div><span id="actionHint">Выберите карту</span></div><div class="hand" id="hand"></div>
+      <div class="action-row"><div class="status-message" id="statusMessage">Ожидаем начала матча…</div><button class="end-turn" id="endTurn">Завершить ход <span>→</span></button></div>
+      <div class="battle-log"><div class="log-title">ХРОНИКА ДУЭЛИ</div><div id="logItems"></div></div>
+      <div class="winner hidden" id="winner"><div class="winner-card"><div class="winner-crown">♛</div><div class="eyebrow">ДУЭЛЬ ЗАВЕРШЕНА</div><h2 id="winnerTitle">Победа!</h2><p id="winnerText"></p><button class="primary" id="rematchBtn">Новая дуэль ↻</button></div></div>
+    </section>
+    <div class="toast hidden" id="toast"></div>
+  </main>
+  <script src="/client.js"></script>
+</body></html>
