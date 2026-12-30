@@ -5,16 +5,33 @@
 <title>Civilizations: The Last Kingdom</title>
 <style>
 body{margin:0;background:#1a1f2b;color:#efe6d2;font:13px Georgia,serif;text-align:center}
-main{max-width:540px;margin:auto}
-canvas{display:block;width:auto;max-width:100%;height:48vh;touch-action:none;margin:auto;border-radius:8px;box-shadow:0 4px 24px #0008}
-#top,#bot{padding:6px 4px}
+main{max-width:540px;margin:auto;padding-bottom:12px}
+canvas{display:block;width:auto;max-width:100%;height:46vh;touch-action:none;margin:auto;border-radius:10px;box-shadow:0 4px 28px #000a}
+/* Info panels — immersive parchment */
+#top,#bot{
+  margin:6px 8px;padding:10px 14px;border-radius:12px;
+  background:linear-gradient(165deg,#2a2418ee 0%,#1e1a14ee 100%);
+  border:2px solid #8a6a3a;box-shadow:inset 0 1px 0 #c9a85a44,0 4px 14px #0006;
+  text-align:left;position:relative;overflow:hidden
+}
+#top::before,#bot::before{
+  content:'';position:absolute;inset:0;
+  background:radial-gradient(ellipse at 20% 30%,#c9a85a18 0%,transparent 55%),
+             repeating-linear-gradient(90deg,transparent,transparent 3px,#0001 3px,#0001 4px);
+  pointer-events:none
+}
+#top b,#bot b{font-size:14px;letter-spacing:.3px}
+#top small,#bot small{opacity:.85;font-size:11px}
+.stat-row{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:4px;font-size:13px}
+.stat{background:#0004;padding:2px 8px;border-radius:6px;border:1px solid #8a6a3a55}
+#weather-info{font-size:11px;color:#c8b890;margin-top:5px;opacity:.9}
+/* Cards */
 #hand{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;padding:8px 4px}
-#log{color:#f1cf7a;min-height:36px;font-size:12px;text-shadow:0 1px 2px #000}
 #hand button{
-  min-width:0;min-height:102px;touch-action:none;user-select:none;-webkit-user-select:none;
+  min-width:0;min-height:108px;touch-action:none;user-select:none;-webkit-user-select:none;
   position:relative;background:linear-gradient(165deg,#f5ead6 0%,#e8d9b8 40%,#d4c4a0 100%);
   color:#2a2218;border:3px solid #8a7a5c;border-radius:12px;font:inherit;
-  padding:16px 3px 6px;display:flex;flex-direction:column;align-items:center;
+  padding:18px 3px 6px;display:flex;flex-direction:column;align-items:center;
   box-shadow:inset 0 1px 0 #fff8,0 3px 8px #0005,0 0 0 1px #5c4a32;
   transition:transform .12s,box-shadow .12s;overflow:hidden
 }
@@ -22,7 +39,7 @@ canvas{display:block;width:auto;max-width:100%;height:48vh;touch-action:none;mar
   content:'';position:absolute;inset:0;background:
     radial-gradient(ellipse at 30% 20%,#fff6 0%,transparent 50%),
     repeating-linear-gradient(0deg,transparent,transparent 2px,#0001 2px,#0001 3px);
-  pointer-events:none;opacity:.5
+  pointer-events:none;opacity:.45
 }
 #hand button:active{transform:scale(.96)}
 #hand .e1{border-color:#7a6a4a;background:linear-gradient(165deg,#ebe0c8,#d8c8a8)}
@@ -30,39 +47,73 @@ canvas{display:block;width:auto;max-width:100%;height:48vh;touch-action:none;mar
 #hand .e3{border-color:#2a5a9a;background:linear-gradient(165deg,#d0e0f8,#b0c8e8)}
 #hand .e4{border-color:#6a3a9a;background:linear-gradient(165deg,#e0d0f0,#c8b0e0)}
 #hand .e5{border-color:#c08a10;background:linear-gradient(165deg,#ffe8a0,#f0d070)}
-#hand .dev{background:linear-gradient(165deg,#d0e0d0,#b0c8b0);border-color:#5a7a5a}
 #hand .off{filter:grayscale(.85) brightness(.55);opacity:.7}
 #hand .on{border-color:#e4572e;box-shadow:0 0 12px #e4572e88,inset 0 0 8px #fff4}
-i{font-style:normal;font-size:24px;filter:drop-shadow(0 1px 1px #0004)}
-span{font-size:9px;line-height:1.2;opacity:.9}
+#hand .card-art{font-size:28px;line-height:1;margin-bottom:2px;filter:drop-shadow(0 2px 2px #0004)}
+i{font-style:normal;font-size:22px;filter:drop-shadow(0 1px 1px #0004)}
+span{font-size:9px;line-height:1.15;opacity:.9}
 b{font-size:11px;font-weight:700}
-em{position:absolute;top:3px;right:6px;font-weight:bold;font-size:14px;
+em{position:absolute;top:3px;right:6px;font-weight:bold;font-size:13px;
   background:#2a2218cc;color:#f5e8c0;padding:1px 5px;border-radius:6px}
-#endturn,.screen button{
-  font:17px Georgia;padding:12px 24px;border-radius:10px;
-  border:2px solid #c9a85a;background:linear-gradient(180deg,#3a4a5c,#2a3548);
-  color:#efe6d2;box-shadow:0 3px 10px #0006;cursor:pointer
+/* Separate era / space buttons */
+#actions{display:flex;gap:8px;justify-content:center;padding:6px 8px;flex-wrap:wrap}
+.era-btn,.space-btn,#endturn,.screen button{
+  font:15px Georgia;padding:11px 18px;border-radius:10px;
+  border:2px solid #c9a85a;color:#efe6d2;box-shadow:0 3px 10px #0006;cursor:pointer;
+  position:relative;overflow:hidden;min-width:120px
 }
-#endturn:disabled{opacity:.4}
+#endturn{background:linear-gradient(180deg,#3a4a5c,#2a3548)}
+#endturn:disabled,.era-btn:disabled,.space-btn:disabled{opacity:.4;cursor:default}
+.era-btn{background:linear-gradient(180deg,#4a3a28,#2e2418);border-color:#b89a50}
+.era-btn.e1{background:linear-gradient(180deg,#5a4a30,#3a2e1a);border-color:#a08040}
+.era-btn.e2{background:linear-gradient(180deg,#3a5a38,#2a3e28);border-color:#5a8a50}
+.era-btn.e3{background:linear-gradient(180deg,#3a4a6a,#2a3550);border-color:#5a7aba}
+.era-btn.e4{background:linear-gradient(180deg,#4a3a6a,#322850);border-color:#7a5aba}
+.era-btn.e5{background:linear-gradient(180deg,#5a4a20,#3a3010);border-color:#d0a030}
+.space-btn{background:linear-gradient(180deg,#2a3a5a,#1a2840);border-color:#6a9acc}
+.era-btn::after,.space-btn::after{
+  content:'';position:absolute;inset:0;
+  background:radial-gradient(ellipse at 30% 20%,#fff3 0%,transparent 50%);
+  pointer-events:none
+}
+.screen button{background:linear-gradient(180deg,#3a4a5c,#2a3548)}
 .screen{position:fixed;inset:0;background:#1a1f2bf2;display:flex;flex-direction:column;
   align-items:center;justify-content:center;gap:10px;padding:16px;overflow:auto}
 [hidden]{display:none!important}
 #end{animation:in .9s both}
 @keyframes in{from{opacity:0;transform:scale(1.15)}}
-#weather-info{font-size:11px;color:#c8b890;margin-top:2px}
+#hint{min-height:22px;color:#c8b890;font-size:12px;padding:2px 8px}
+/* Floating action text */
+#float-log{
+  position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);
+  pointer-events:none;z-index:20;text-align:center;max-width:90vw
+}
+.float-msg{
+  font:bold 20px Georgia,serif;color:#fff8e0;
+  text-shadow:0 0 12px #c9a85a,0 2px 6px #000,0 0 2px #000;
+  animation:floatIn 2.4s ease-out forwards;margin:6px 0;opacity:0
+}
+@keyframes floatIn{
+  0%{opacity:0;transform:translateY(18px) scale(.92)}
+  15%{opacity:1;transform:translateY(0) scale(1.05)}
+  30%{transform:scale(1)}
+  70%{opacity:1}
+  100%{opacity:0;transform:translateY(-28px)}
+}
 </style>
 <main>
   <div id="top"></div>
   <canvas width="700" height="900"></canvas>
   <div id="bot"></div>
-  <div id="log"></div>
+  <div id="float-log"></div>
   <div id="hint"></div>
+  <div id="actions"></div>
   <div id="hand"></div>
   <button id="endturn" onclick="endTurn()">Завершить ход</button>
 </main>
 <div id="menu" class="screen">
   <h1>Civilizations: The Last Kingdom</h1>
-  <p>Версия 6: сказочное средневековье · погода · день/ночь</p>
+  <p>Версия 7: солнце и луна · наука · атмосфера</p>
   <p>Одна карта за ход. Разрушьте замок или первыми выйдите в космос.</p>
   <button onclick="start('ru',false)">Россия против бота</button>
   <button onclick="start('fr',false)">Франция против бота</button>
@@ -103,49 +154,46 @@ const CFG={
     guard:{name:'Гвардия',t:'по пути к замку',hp:35,dmg:10,range:1,step:1}
   },
   cards:{
-    soldier:{n:'Рота солдат',c:2,e:1,w:4,u:'soldier',l:1,i:'⚔️'},
-    wall:{n:'Укрепление',c:2,e:1,w:3,i:'🧱',d:'Стена +10'},
-    science:{n:'Научный прорыв',c:1,e:1,w:2,i:'🔬',d:'Следующая эпоха дешевле на 2'},
-    militia:{n:'Ополчение',c:4,e:1,w:1,civ:'ru',l:1,i:'🪓',d:'Две роты в выбранном месте'},
-    guard:{n:'Гвардия',c:3,e:1,w:3,civ:'fr',u:'guard',l:1,i:'🎖️'},
-    arty:{n:'Артиллерия',c:4,e:2,w:2,u:'arty',l:1,i:'💥'},
-    tower:{n:'Башня',c:3,e:2,w:2,i:'🏰',d:'Стреляет каждый ваш ход, максимум 2'},
-    repair:{n:'Ремонт',c:3,e:2,w:2,i:'🔧',d:'Замок +20'},
-    tank:{n:'Танк',c:3,e:3,w:3,u:'tank',l:1,i:'🛡️'},
-    fighter:{n:'Истребитель',c:4,e:3,w:2,u:'fighter',l:1,i:'✈️'},
-    assault:{n:'Штурмовики',c:4,e:3,w:3,u:'assault',l:1,i:'🪖'},
-    wall2:{n:'Бастион',c:4,e:3,w:2,i:'🏯',d:'Стена +20'},
-    bombard:{n:'Бомбардировка',c:4,e:3,w:1,i:'☄️',d:'10 урона всем войскам'},
-    mob:{n:'Мобилизация',c:1,e:3,w:2,i:'📯',d:'Ещё 2 карты в этом ходу'},
-    katyusha:{n:'Катюша',c:5,e:3,w:1,civ:'ru',l:1,i:'🎆',d:'10 урона врагам в выбранном круге'},
-    vauban:{n:'Форт Вобана',c:4,e:3,w:2,civ:'fr',i:'⭐',d:'Стена +15 и башня'},
-    bomber:{n:'Бомбардировщик',c:5,e:4,w:2,u:'bomber',l:1,i:'🛩️'},
-    shield:{n:'Энергощит',c:4,e:4,w:2,i:'🔵',d:'Поглощает 30 урона'},
-    storm:{n:'Буря',c:6,e:4,w:1,i:'🌪️',d:'Уничтожает все войска'},
-    overhaul:{n:'Капремонт',c:5,e:4,w:2,i:'🏗️',d:'Замок +40'},
-    heavy:{n:'Тяжёлый танк',c:7,e:5,w:3,u:'heavy',l:1,i:'🦾'},
-    orbital:{n:'Орбитальный удар',c:7,e:5,w:2,l:1,i:'🛰️',d:'30 урона врагам в круге'},
-    ion:{n:'Ионный луч',c:8,e:5,w:2,i:'⚡',d:'25 урона укреплениям врага'}
+    soldier:{n:'Рота солдат',c:2,e:1,w:4,u:'soldier',l:1,i:'⚔️',art:'⚔️'},
+    wall:{n:'Укрепление',c:2,e:1,w:3,i:'🧱',d:'Стена +10',art:'🧱'},
+    science:{n:'Научный прорыв',c:1,e:1,w:2,i:'🔬',d:'След. эпоха −2 · университет',art:'📜'},
+    militia:{n:'Ополчение',c:4,e:1,w:1,civ:'ru',l:1,i:'🪓',d:'Две роты',art:'🪓'},
+    guard:{n:'Гвардия',c:3,e:1,w:3,civ:'fr',u:'guard',l:1,i:'🎖️',art:'🎖️'},
+    arty:{n:'Артиллерия',c:4,e:2,w:2,u:'arty',l:1,i:'💥',art:'💥'},
+    tower:{n:'Башня',c:3,e:2,w:2,i:'🏰',d:'Стреляет каждый ход, макс 2',art:'🗼'},
+    repair:{n:'Ремонт',c:3,e:2,w:2,i:'🔧',d:'Замок +20',art:'🔧'},
+    tank:{n:'Танк',c:3,e:3,w:3,u:'tank',l:1,i:'🛡️',art:'🛡️'},
+    fighter:{n:'Истребитель',c:4,e:3,w:2,u:'fighter',l:1,i:'✈️',art:'✈️'},
+    assault:{n:'Штурмовики',c:4,e:3,w:3,u:'assault',l:1,i:'🪖',art:'🪖'},
+    wall2:{n:'Бастион',c:4,e:3,w:2,i:'🏯',d:'Стена +20',art:'🏯'},
+    bombard:{n:'Бомбардировка',c:4,e:3,w:1,i:'☄️',d:'10 урона всем войскам',art:'☄️'},
+    mob:{n:'Мобилизация',c:1,e:3,w:2,i:'📯',d:'+2 действия',art:'📯'},
+    katyusha:{n:'Катюша',c:5,e:3,w:1,civ:'ru',l:1,i:'🎆',d:'10 урона в круге',art:'🎆'},
+    vauban:{n:'Форт Вобана',c:4,e:3,w:2,civ:'fr',i:'⭐',d:'Стена +15 и башня',art:'⭐'},
+    bomber:{n:'Бомбардировщик',c:5,e:4,w:2,u:'bomber',l:1,i:'🛩️',art:'🛩️'},
+    shield:{n:'Энергощит',c:4,e:4,w:2,i:'🔵',d:'Поглощает 30 урона',art:'🔵'},
+    storm:{n:'Буря',c:6,e:4,w:1,i:'🌪️',d:'Уничтожает все войска',art:'🌪️'},
+    overhaul:{n:'Капремонт',c:5,e:4,w:2,i:'🏗️',d:'Замок +40',art:'🏗️'},
+    heavy:{n:'Тяжёлый танк',c:7,e:5,w:3,u:'heavy',l:1,i:'🦾',art:'🦾'},
+    orbital:{n:'Орбитальный удар',c:7,e:5,w:2,l:1,i:'🛰️',d:'30 урона в круге',art:'🛰️'},
+    ion:{n:'Ионный луч',c:8,e:5,w:2,i:'⚡',d:'25 урона укреплениям',art:'⚡'}
   }
 };
 </script>
 <script>
-// Пошаговый движок
 const Game={
   create(a,b){
     const s={
       log:[],names:['Игрок 1','Игрок 2'],turn:0,n:1,winner:null,
       units:[],fx:[],particles:[],t:0,
-      // Atmosphere
-      timeOfDay:0.25+Math.random()*0.2, // start morning-ish
-      weather:'clear', // clear | rain | snow | fog
-      weatherTimer:0,
+      timeOfDay:0.22, // 0..1, sun arc then moon arc
+      weather:'clear',weatherTimer:0,
       nextWeatherAt:8+Math.floor(Math.random()*6),
-      weatherChanges:0,
-      maxWeatherChanges:1+Math.floor(Math.random()*2),
+      weatherChanges:0,maxWeatherChanges:1+Math.floor(Math.random()*2),
       p:[a,b].map(civ=>({
         civ,energy:0,castle:CFG.castle,wall:CFG.wall,shield:0,towers:0,
-        era:1,off:0,space:0,launch:0,taken:0,acts:1,hand:[],deck:[]
+        era:1,off:0,space:0,launch:0,taken:0,acts:1,hand:[],deck:[],
+        science:0 // 0..3+  universities → institute
       }))
     };
     s.p.forEach(p=>{for(let i=0;i<3;i++)this.draw(p)});
@@ -162,8 +210,19 @@ const Game={
   },
   fx(s,o){s.fx.push({start:s.t+(o.wait||0),dur:o.dur||.55,...o})},
   particle(s,o){s.particles.push({life:1,maxLife:o.life||1,...o})},
+  float(s,text){
+    // animated on-screen message instead of log list
+    const el=document.createElement('div');
+    el.className='float-msg';
+    el.textContent=text;
+    const box=$('#float-log');
+    box.appendChild(el);
+    setTimeout(()=>el.remove(),2500);
+  },
   say(s,side,text){
-    const m=`${s.names[side]} (${CFG.civs[s.p[side].civ].name}) ${text}`;
+    const name=CFG.civs[s.p[side].civ].name;
+    const m=`${name} ${text}`;
+    this.float(s,m);
     s.log=[...s.log,m].slice(-3);
   },
   keep(side){return{x:350,y:side?120:780}},
@@ -191,9 +250,8 @@ const Game={
   },
   hurt(s,u,d,wait=0){
     u.hp-=d;
-    u.shake=Math.min(1, (u.shake||0)+0.6);
+    u.shake=Math.min(1,(u.shake||0)+0.6);
     this.fx(s,{type:'boom',u,wait,dur:.7});
-    // Spark particles
     for(let i=0;i<8;i++){
       this.particle(s,{
         x:u.x+(Math.random()-0.5)*30,y:u.y+(Math.random()-0.5)*20,
@@ -235,20 +293,25 @@ const Game={
     }
     else if(k==='shield')p.shield=30;
     else if(k==='mob')p.acts+=2;
-    else if(k==='science')p.off=2;
+    else if(k==='science'){
+      p.off=2;
+      p.science=Math.min(4,p.science+1);
+      this.fx(s,{type:'science',side,dur:1.6});
+    }
     else {
       const dmg=k==='storm'?999:10;
       s.units.forEach(u=>this.hurt(s,u,dmg));
       if(k==='storm')this.fx(s,{type:'storm',dur:1.4});
       if(k==='bombard')this.fx(s,{type:'aoe',x:350,y:450,r:280,col:'#ff8844',dur:.9});
     }
-    this.say(s,side,{
-      wall:'усилил стены',wall2:'построил бастион',repair:'починил укрепления',
-      tower:'построил башню',vauban:'построил форт',shield:'включил энергощит',
-      mob:'объявил мобилизацию',science:'совершил научный прорыв',
-      bombard:'начал бомбардировку',storm:'вызвал бурю',katyusha:'дал залп «Катюш»',
-      orbital:'ударил с орбиты',ion:'ударил ионным лучом',overhaul:'провёл капремонт'
-    }[k]||'выставил: '+c.n);
+    const phrases={
+      wall:'укрепила стены',wall2:'возвела бастион',repair:'починила укрепления',
+      tower:'построила башню',vauban:'возвела форт Вобана',shield:'включила энергощит',
+      mob:'объявила мобилизацию',science:'совершила научный прорыв',
+      bombard:'начала бомбардировку',storm:'вызвала бурю',katyusha:'дала залп «Катюш»',
+      orbital:'ударила с орбиты',ion:'ударила ионным лучом',overhaul:'провела капремонт'
+    };
+    this.say(s,side,phrases[k]||'выставила: '+c.n);
     s.units=s.units.filter(u=>u.hp>0);
     return true;
   },
@@ -257,9 +320,8 @@ const Game={
     const p=s.p[s.turn],c=this.price(p);
     if(s.winner!==null||!p.acts||c===null||p.energy<c)return false;
     p.energy-=c;p.acts--;p.era++;p.off=0;p.wall+=10;
-    this.say(s,s.turn,'перешёл в новую эпоху');
+    this.say(s,s.turn,'перешла в эпоху «'+CFG.eras[p.era-1]+'»');
     this.fx(s,{type:'text',text:'Новая эпоха: '+CFG.eras[p.era-1],dur:1.8});
-    // Celebration particles
     for(let i=0;i<20;i++){
       this.particle(s,{
         x:350+(Math.random()-0.5)*200,y:450,
@@ -274,7 +336,7 @@ const Game={
     if(s.winner!==null||!p.acts||p.era<5||p.launch||p.energy<c)return false;
     p.energy-=c;p.acts--;
     if(++p.space===4){p.launch=CFG.launchTurns;p.taken=0}
-    this.say(s,s.turn,'продвинул космопрограмму: '+CFG.spaceNames[p.space-1]);
+    this.say(s,s.turn,'продвинула космопрограмму: '+CFG.spaceNames[p.space-1]);
     this.fx(s,{type:'text',text:CFG.spaceNames[p.space-1],dur:1.4});
     return true;
   },
@@ -292,15 +354,15 @@ const Game={
   end(s){
     if(s.winner!==null)return;
     s.turn=1-s.turn;s.n++;
-    // Atmosphere progression
-    s.timeOfDay=(s.timeOfDay+0.035+Math.random()*0.02)%1;
+    // Time advances: full day ≈ 28 turns
+    s.timeOfDay=(s.timeOfDay+0.036)%1;
     s.weatherTimer++;
     if(s.weatherChanges<s.maxWeatherChanges && s.n>=s.nextWeatherAt){
       const opts=['clear','rain','snow','fog'].filter(w=>w!==s.weather);
       s.weather=opts[Math.floor(Math.random()*opts.length)];
       s.weatherChanges++;
       s.nextWeatherAt=s.n+6+Math.floor(Math.random()*8);
-      this.fx(s,{type:'text',text:'Погода: '+({clear:'Ясно',rain:'Дождь',snow:'Снег',fog:'Туман'}[s.weather]),dur:1.6});
+      this.float(s,'Погода: '+({clear:'Ясно',rain:'Дождь',snow:'Снег',fog:'Туман'}[s.weather]));
     }
     this.begin(s);
   },
@@ -333,7 +395,7 @@ const Game={
       wait+=.28;
     }
     const dealt=before-rival.castle-rival.wall-rival.shield;
-    if(dealt>0)this.say(s,side,'нанёс укреплениям урон: '+dealt);
+    if(dealt>0)this.say(s,side,'нанесла укреплениям урон: '+dealt);
     s.units=s.units.filter(u=>u.hp>0);
     this.draw(p);
     p.energy=Math.min(CFG.maxE,p.energy+p.era);
@@ -375,31 +437,54 @@ const Bot={
 };
 </script>
 <script>
-// Enhanced 2.5D / vertical fairy-tale medieval rendering
 const Render={
-  view:0,
-  ghost:null,
-  // Lighting helpers
-  lightFactor(t){
-    // 0 night, 0.25 dawn, 0.5 day, 0.75 dusk
-    const day=Math.sin((t-0.25)*Math.PI*2);
-    return Math.max(0.18, Math.min(1, 0.55+day*0.45));
-  },
-  skyColors(t, weather){
-    const lf=this.lightFactor(t);
-    let top, mid, bot;
-    if(t<0.22||t>0.78){ // night
-      top='#0a1220';mid='#152238';bot='#1e3040';
-    }else if(t<0.32){ // dawn
-      top='#3a4a6a';mid='#c48a5a';bot='#e8b070';
-    }else if(t<0.68){ // day
-      top=weather==='fog'?'#8a9aaa':weather==='rain'?'#6a7a8a':'#7aa0c0';
-      mid=weather==='fog'?'#b0b8c0':'#d0c8b0';
-      bot=weather==='snow'?'#c8d0c0':'#6a8a50';
-    }else{ // dusk
-      top='#2a3050';mid='#c06040';bot='#e09050';
+  view:0,ghost:null,
+  // 0..0.5 = sun day arc (left→right), 0.5..1 = moon night arc
+  isDay(tod){return tod<0.5},
+  lightFactor(tod){
+    if(tod<0.5){
+      // sun: peak at 0.25
+      const x=Math.abs(tod-0.25)/0.25;
+      return 0.55+0.45*(1-x*x);
+    }else{
+      // moon: dim
+      const x=Math.abs(tod-0.75)/0.25;
+      return 0.22+0.12*(1-x*x);
     }
-    return {top,mid,bot,lf};
+  },
+  skyColors(tod,weather){
+    const day=this.isDay(tod);
+    let top,mid,bot;
+    if(day){
+      const peak=1-Math.abs(tod-0.25)/0.25;
+      if(peak>0.7){ // midday
+        top=weather==='fog'?'#8a9aaa':weather==='rain'?'#6a7a8a':'#6a9ec0';
+        mid=weather==='fog'?'#b0b8c0':'#d0c8b0';
+        bot=weather==='snow'?'#c8d0c0':'#6a8a50';
+      }else if(tod<0.25){ // morning / dawn
+        top='#5a6a90';mid='#d0a070';bot='#e8b878';
+      }else{ // afternoon → dusk start
+        top='#4a5a80';mid='#c87850';bot='#d09060';
+      }
+    }else{
+      top='#0a1220';mid='#152238';bot='#1e3040';
+    }
+    return {top,mid,bot,lf:this.lightFactor(tod),day};
+  },
+  // Arc position at the TOP of the sky — never overlaps battlefield
+  celestialPos(tod){
+    // param 0→1 along the visible upper arc
+    let u;
+    if(tod<0.5) u=tod*2;       // sun 0→1
+    else u=(tod-0.5)*2;        // moon 0→1
+    // Arc from left (-1) to right (+1), high above
+    const ang=Math.PI*0.12 + u*Math.PI*0.76; // ~20° to ~160°
+    const cx=350, cy=95, rx=310, ry=78;
+    return {
+      x:cx + Math.cos(ang)*rx,
+      y:cy - Math.sin(ang)*ry, // negative sin so arc is above
+      isSun:tod<0.5
+    };
   },
   xy(o){return this.view?[700-o.x,900-o.y]:[o.x,o.y]},
   poly(c,col,pts){
@@ -411,7 +496,34 @@ const Render={
     c.fillStyle=col;c.fillRect(x,y,w,h);
     if(shade){c.fillStyle='#0003';c.fillRect(x+w*.6,y,w*.4,h)}
   },
-  // Multi-layer castle
+  // Science buildings on castle
+  drawScience(c,p,t){
+    if(!p.science)return;
+    const n=Math.min(3,p.science);
+    const institute=p.science>=3;
+    for(let i=0;i<n;i++){
+      const bx=-70+i*48, by=28;
+      if(institute&&i===1){
+        // central institute
+        this.box(c,'#c8b890',bx-8,by-38,40,42);
+        this.box(c,'#a09070',bx-4,by-48,32,12);
+        // dome
+        c.fillStyle='#8a7a50';
+        c.beginPath();c.arc(bx+12,by-48,16,Math.PI,0);c.fill();
+        // flag
+        c.fillStyle='#d4a030';c.fillRect(bx+11,by-72,2,18);
+        c.beginPath();c.moveTo(bx+13,by-72);c.lineTo(bx+26,by-66);c.lineTo(bx+13,by-60);c.fill();
+        // windows glow
+        c.fillStyle='#ffe8a0';c.fillRect(bx,by-28,8,10);c.fillRect(bx+16,by-28,8,10);
+      }else{
+        // small university hall
+        this.box(c,'#d0c0a0',bx,by-22,28,26);
+        this.poly(c,'#8a6a40',[[bx-3,by-22],[bx+14,by-38],[bx+31,by-22]]);
+        c.fillStyle='#3a2a18';c.fillRect(bx+10,by-6,8,10);
+        c.fillStyle='#ffe8a088';c.fillRect(bx+4,by-16,6,7);c.fillRect(bx+18,by-16,6,7);
+      }
+    }
+  },
   castle(c,p,side,t,lf){
     const ru=p.civ==='ru',e=p.era;
     const main=e>=4?'#7a9aaa':(ru?'#9a3a32':'#c0b090');
@@ -420,47 +532,32 @@ const Render={
     const roofLight=ru?'#3e7a5a':'#3e6aaa';
     const h=85+e*18;
     c.save();
-    c.translate(0,0);
-    // Shadow under castle
-    c.fillStyle=`rgba(0,0,0,${0.25*lf})`;
+    // Shadow
+    c.fillStyle=`rgba(0,0,0,${0.22*lf})`;
     c.beginPath();c.ellipse(0,55,110,22,0,0,7);c.fill();
-
-    // Base platform / hill
+    // Base hill
     this.poly(c,ru?'#5a4030':'#6a5a40',[[-130,60],[130,60],[100,20],[-100,20]]);
     this.poly(c,'#4a3828',[[-100,20],[100,20],[80,5],[-80,5]]);
-
-    // Main keep walls (multi layer)
-    // Outer lower wall
+    // Lower wall + battlements
     this.box(c,mainDark,-95,-20,190,80);
-    // Battlements on lower wall
-    for(let i=0;i<9;i++){
-      this.box(c,main,-92+i*22,-32,14,16,false);
-    }
-    // Main body
+    for(let i=0;i<9;i++)this.box(c,main,-92+i*22,-32,14,16,false);
+    // Keep
     this.box(c,main,-55,-h,110,h+40);
-    // Vertical stone lines
     c.strokeStyle='#0002';c.lineWidth=1;
     for(let i=1;i<5;i++){c.beginPath();c.moveTo(-55+i*22,-h+5);c.lineTo(-55+i*22,40);c.stroke()}
-
     // Side towers
     for(const dx of[-78,48]){
       this.box(c,main,dx,-h*.75,32,h*.75+55);
-      // Tower battlements
       for(let i=0;i<3;i++)this.box(c,mainDark,dx-2+i*12,-h*.75-12,10,14,false);
-      // Roof
       this.poly(c,roof,[[dx-6,-h*.75],[dx+16,-h*.75-(ru?48:38)],[dx+38,-h*.75]]);
-      // Roof highlight
       c.strokeStyle=roofLight;c.lineWidth=2;
       c.beginPath();c.moveTo(dx+2,-h*.75-5);c.lineTo(dx+16,-h*.75-(ru?40:30));c.stroke();
     }
-
     // Central roof / dome
     if(ru&&e<4){
-      // Onion dome
       c.fillStyle='#c9a030';
       c.beginPath();c.arc(0,-h-18,26,0,Math.PI*2);c.fill();
       this.poly(c,'#c9a030',[[-16,-h-28],[0,-h-62],[16,-h-28]]);
-      // Cross
       c.strokeStyle='#e8d070';c.lineWidth=3;
       c.beginPath();c.moveTo(0,-h-62);c.lineTo(0,-h-78);c.moveTo(-8,-h-70);c.lineTo(8,-h-70);c.stroke();
     }else{
@@ -468,75 +565,61 @@ const Render={
       c.strokeStyle=roofLight;c.lineWidth=2;
       c.beginPath();c.moveTo(-30,-h-10);c.lineTo(0,-h-(e>=4?70:45));c.lineTo(30,-h-10);c.stroke();
     }
-
-    // Windows (glow at night)
+    // Windows
     const winCol=lf<0.45?'#ffe08a':'#2a2018';
     for(let r=0;r<e+1;r++){
       for(const wx of[-28,-6,16]){
-        c.fillStyle=winCol;
-        c.fillRect(wx,-h+18+r*28,11,15);
+        c.fillStyle=winCol;c.fillRect(wx,-h+18+r*28,11,15);
         if(lf<0.45){
-          c.fillStyle='rgba(255,220,100,0.15)';
-          c.beginPath();c.arc(wx+5.5,-h+25+r*28,18,0,7);c.fill();
+          c.fillStyle='rgba(255,220,100,0.12)';
+          c.beginPath();c.arc(wx+5.5,-h+25+r*28,16,0,7);c.fill();
         }
       }
     }
-
-    // Factory chimney for era 3
     if(e===3){
       this.box(c,'#4a3a30',-110,-70,20,120);
-      c.fillStyle='rgba(180,180,180,0.4)';
-      for(let i=0;i<4;i++){
-        c.beginPath();c.arc(-100,-85-(t*20+i*28)%90,10+i*2.5,0,7);c.fill();
-      }
+      c.fillStyle='rgba(180,180,180,0.35)';
+      for(let i=0;i<4;i++){c.beginPath();c.arc(-100,-85-(t*20+i*28)%90,10+i*2.5,0,7);c.fill()}
     }
-
-    // Wall segments based on wall strength
+    // Walls by strength
     const rows=Math.ceil(p.wall/18);
     for(let r=0;r<rows;r++){
       for(let i=0;i<10;i++){
         c.fillStyle=ru?(r%2?'#8a3a30':'#7a2a20'):(r%2?'#a09070':'#908060');
         c.fillRect(-100+i*21+(r%2)*6,48-r*14,18,12);
-        // Stone edge
         c.fillStyle='#0002';c.fillRect(-100+i*21+(r%2)*6+14,48-r*14,4,12);
       }
     }
-
-    // Towers (defense)
+    // Defense towers
     for(let i=0;i<p.towers;i++){
       const tx=(side?-1:1)*(105+i*6),ty=i?65:-65;
       this.box(c,main,tx-16,ty-55,32,70);
       this.poly(c,roof,[[tx-20,ty-55],[tx,ty-82],[tx+20,ty-55]]);
-      // Banner
       c.fillStyle=CFG.civs[p.civ].color;
       c.fillRect(tx+14,ty-70,3,28);
       c.beginPath();c.moveTo(tx+17,ty-70);c.lineTo(tx+32,ty-62);c.lineTo(tx+17,ty-54);c.fill();
     }
-
-    // Energy shield
+    // Science buildings
+    this.drawScience(c,p,t);
+    // Shield
     if(p.shield>0){
       const pulse=0.7+Math.sin(t*3)*0.15;
-      c.strokeStyle=`rgba(100,210,255,${0.55*pulse})`;
-      c.lineWidth=5;
+      c.strokeStyle=`rgba(100,210,255,${0.5*pulse})`;c.lineWidth=5;
       c.beginPath();c.ellipse(0,-25,125,175,0,0,7);c.stroke();
-      c.strokeStyle=`rgba(150,230,255,${0.25*pulse})`;
-      c.lineWidth=10;
+      c.strokeStyle=`rgba(150,230,255,${0.22*pulse})`;c.lineWidth=10;
       c.beginPath();c.ellipse(0,-25,125,175,0,0,7);c.stroke();
     }
-
-    // Space program
+    // Space
     if(p.space){
-      const sx=side?25:-25;
-      const up=p.done?(t-p.done)*160:0;
+      const sx=side?25:-25,up=p.done?(t-p.done)*160:0;
       this.box(c,'#4a5560',sx-35,-h-85,70,10);
       if(p.space>1){
         this.box(c,'#e8e0d0',sx-10,-h-155-up,20,70);
         this.poly(c,'#c33',[[sx-10,-h-155-up],[sx,-h-185-up],[sx+10,-h-155-up]]);
         if(up>5){
           this.poly(c,'#fa3',[[sx-12,-h-85-up],[sx,-h-30-up],[sx+12,-h-85-up]]);
-          // Exhaust particles
           for(let i=0;i<3;i++){
-            c.fillStyle=`rgba(255,${150+i*30},40,0.6)`;
+            c.fillStyle=`rgba(255,${150+i*30},40,0.55)`;
             c.beginPath();c.arc(sx+(Math.random()-0.5)*10,-h-20-up+i*8,6+i*2,0,7);c.fill();
           }
         }
@@ -550,328 +633,213 @@ const Render={
     const d=CFG.units[u.type];
     let [x,y]=this.xy(u);
     if(d.air)y+=Math.sin(t*3.2+x*0.02)*6-16;
-    // Shake on damage
-    if(u.shake>0){
-      x+=(Math.random()-0.5)*u.shake*8;
-      y+=(Math.random()-0.5)*u.shake*4;
-      u.shake*=0.9;
-    }
-    c.save();
-    c.translate(x,y);
-    // Shadow
-    c.fillStyle='rgba(0,0,0,0.25)';
-    c.beginPath();c.ellipse(0,18,22,6,0,0,7);c.fill();
-
+    if(u.shake>0){x+=(Math.random()-0.5)*u.shake*8;y+=(Math.random()-0.5)*u.shake*4;u.shake*=0.9}
+    c.save();c.translate(x,y);
+    c.fillStyle='rgba(0,0,0,0.25)';c.beginPath();c.ellipse(0,18,22,6,0,0,7);c.fill();
     if(d.air){
       const b=u.type==='bomber'?1.45:1;
       c.scale(b,b*(u.side===this.view?1:-1));
-      // Body
       this.poly(c,col,[[-6,20],[0,-28],[6,20]]);
-      // Wings
       this.poly(c,'#333',ru?[[-26,8],[0,-10],[26,8]]:[[-22,12],[0,-16],[22,12]]);
-      // Cockpit
       c.fillStyle='#88ccff88';c.beginPath();c.arc(0,-8,5,0,7);c.fill();
     }else if(u.type==='tank'||u.type==='heavy'){
       if(u.type==='heavy')c.scale(1.35,1.35);
-      // Tracks
-      this.box(c,'#2a2a2a',-22,-14,10,32);
-      this.box(c,'#2a2a2a',12,-14,10,32);
-      // Hull
+      this.box(c,'#2a2a2a',-22,-14,10,32);this.box(c,'#2a2a2a',12,-14,10,32);
       this.box(c,col,-14,-12,28,28);
-      // Turret
       c.fillStyle=col;c.fillRect(-8,-8,16,16);
-      // Barrel
-      c.fillStyle='#222';
-      c.fillRect(-3,u.side===this.view?-30:6,6,26);
-      if(ru){
-        c.beginPath();c.arc(0,2,10,0,7);c.fill();
-        c.strokeStyle='#0005';c.stroke();
-      }
+      c.fillStyle='#222';c.fillRect(-3,u.side===this.view?-30:6,6,26);
+      if(ru){c.beginPath();c.arc(0,2,10,0,7);c.fill();c.strokeStyle='#0005';c.stroke()}
     }else if(u.type==='arty'){
       c.fillStyle='#222';c.fillRect(-5,-26,10,32);
       this.box(c,col,-16,0,32,16);
-      for(const w of[-16,16]){
-        c.beginPath();c.arc(w,12,9,0,7);c.fillStyle='#1a1a1a';c.fill();
-      }
-      // Wheel spokes
-      c.strokeStyle='#444';c.lineWidth=1.5;
-      for(const w of[-16,16]){c.beginPath();c.moveTo(w-6,12);c.lineTo(w+6,12);c.moveTo(w,6);c.lineTo(w,18);c.stroke()}
+      for(const w of[-16,16]){c.beginPath();c.arc(w,12,9,0,7);c.fillStyle='#1a1a1a';c.fill()}
     }else{
-      // Infantry group of 3
       for(let i=0;i<3;i++){
         const px=-15+i*13,py=Math.sin(t*4.5+i*1.7)*2.2;
-        // Body
         this.box(c,col,px,-2+py,11,18);
-        // Head
-        c.fillStyle='#e0b898';
-        c.beginPath();c.arc(px+5.5,-10+py,5.5,0,7);c.fill();
-        // Helmet / hat
-        if(ru){
-          c.fillStyle='#3a4a30';
-          c.beginPath();c.arc(px+5.5,-12+py,6.5,Math.PI,0);c.fill();
-        }else{
-          this.box(c,u.type==='guard'?'#d4a830':'#1a2a48',px,-17+py,11,8,false);
-        }
-        // Weapon
+        c.fillStyle='#e0b898';c.beginPath();c.arc(px+5.5,-10+py,5.5,0,7);c.fill();
+        if(ru){c.fillStyle='#3a4a30';c.beginPath();c.arc(px+5.5,-12+py,6.5,Math.PI,0);c.fill()}
+        else this.box(c,u.type==='guard'?'#d4a830':'#1a2a48',px,-17+py,11,8,false);
         c.fillStyle='#333';c.fillRect(px+10,-2+py,12,2.5);
       }
     }
     c.restore();
-    // HP bar
-    c.fillStyle='rgba(0,0,0,0.55)';
-    c.fillRect(x-23,y+24,46,7);
-    c.fillStyle=col;
-    c.fillRect(x-22,y+25,44*Math.max(0,u.hp/u.max),5);
-    // Border
+    c.fillStyle='rgba(0,0,0,0.55)';c.fillRect(x-23,y+24,46,7);
+    c.fillStyle=col;c.fillRect(x-22,y+25,44*Math.max(0,u.hp/u.max),5);
     c.strokeStyle='#0006';c.lineWidth=1;c.strokeRect(x-23,y+24,46,7);
-    // Labels
-    c.fillStyle='#fff';
-    c.font='bold 12px sans-serif';
-    c.textAlign='center';
+    c.fillStyle='#fff';c.font='bold 12px sans-serif';c.textAlign='center';
     c.shadowColor='#000';c.shadowBlur=3;
-    c.fillText(`${Math.ceil(u.hp)}❤ ${d.dmg}⚔`,x,y+44);
-    c.shadowBlur=0;
+    c.fillText(`${Math.ceil(u.hp)}❤ ${d.dmg}⚔`,x,y+44);c.shadowBlur=0;
   },
   drawWeather(c,s,t){
     const weather=s.weather;
     if(weather==='snow'){
       for(let i=0;i<55;i++){
-        const x=(i*97+t*35)%720-10;
-        const y=(i*53+t*70+Math.sin(i+t)*20)%940;
-        const sz=1.5+i%3;
-        c.fillStyle=`rgba(255,255,255,${0.5+ (i%5)*0.1})`;
-        c.beginPath();c.arc(x,y,sz,0,7);c.fill();
+        const x=(i*97+t*35)%720-10,y=(i*53+t*70+Math.sin(i+t)*20)%940;
+        c.fillStyle=`rgba(255,255,255,${0.5+(i%5)*0.1})`;
+        c.beginPath();c.arc(x,y,1.5+i%3,0,7);c.fill();
       }
     }else if(weather==='rain'){
-      c.strokeStyle='rgba(180,200,230,0.35)';
-      c.lineWidth=1.2;
+      c.strokeStyle='rgba(180,200,230,0.35)';c.lineWidth=1.2;
       for(let i=0;i<70;i++){
-        const x=(i*73+t*180)%720;
-        const y=(i*41+t*320)%940;
+        const x=(i*73+t*180)%720,y=(i*41+t*320)%940;
         c.beginPath();c.moveTo(x,y);c.lineTo(x-2,y+14);c.stroke();
       }
     }else if(weather==='fog'){
-      c.fillStyle='rgba(180,190,200,0.18)';
+      c.fillStyle='rgba(180,190,200,0.16)';
       for(let i=0;i<6;i++){
         const y=200+i*110+Math.sin(t*0.4+i)*20;
         c.beginPath();c.ellipse(350,y,380,50+i*8,0,0,7);c.fill();
       }
     }
   },
-  drawSunMoon(c,s,t){
-    const tod=s.timeOfDay;
-    const lf=this.lightFactor(tod);
-    // Sun
-    if(tod>0.18&&tod<0.82){
-      const ang=(tod-0.25)*Math.PI*2;
-      const sx=350+Math.cos(ang)*280;
-      const sy=200+Math.sin(ang)*160;
-      const r=28+(tod>0.3&&tod<0.7?8:0);
-      // Glow
-      const g=c.createRadialGradient(sx,sy,0,sx,sy,r*3.5);
-      g.addColorStop(0,'rgba(255,230,150,0.55)');
-      g.addColorStop(0.4,'rgba(255,200,80,0.2)');
+  // Drawn EARLY — behind landscape and units
+  drawCelestial(c,s){
+    const pos=this.celestialPos(s.timeOfDay);
+    if(pos.isSun){
+      const r=22;
+      const g=c.createRadialGradient(pos.x,pos.y,0,pos.x,pos.y,r*3.2);
+      g.addColorStop(0,'rgba(255,230,140,0.5)');
+      g.addColorStop(0.45,'rgba(255,200,80,0.18)');
       g.addColorStop(1,'rgba(255,180,50,0)');
-      c.fillStyle=g;c.beginPath();c.arc(sx,sy,r*3.5,0,7);c.fill();
-      c.fillStyle='#ffe8a0';c.beginPath();c.arc(sx,sy,r,0,7);c.fill();
-      c.fillStyle='#fff8d0';c.beginPath();c.arc(sx-r*0.2,sy-r*0.2,r*0.55,0,7);c.fill();
-    }
-    // Moon
-    if(tod<0.28||tod>0.72){
-      const ang=(tod-0.75)*Math.PI*2;
-      const mx=350+Math.cos(ang)*260;
-      const my=180+Math.sin(ang)*140;
-      // Glow
-      const g=c.createRadialGradient(mx,my,0,mx,my,70);
-      g.addColorStop(0,'rgba(200,220,255,0.35)');
+      c.fillStyle=g;c.beginPath();c.arc(pos.x,pos.y,r*3.2,0,7);c.fill();
+      c.fillStyle='#ffe8a0';c.beginPath();c.arc(pos.x,pos.y,r,0,7);c.fill();
+      c.fillStyle='#fff8d0';c.beginPath();c.arc(pos.x-r*0.2,pos.y-r*0.2,r*0.5,0,7);c.fill();
+    }else{
+      const r=18;
+      const g=c.createRadialGradient(pos.x,pos.y,0,pos.x,pos.y,55);
+      g.addColorStop(0,'rgba(200,220,255,0.3)');
       g.addColorStop(1,'rgba(150,180,255,0)');
-      c.fillStyle=g;c.beginPath();c.arc(mx,my,70,0,7);c.fill();
-      c.fillStyle='#e8eef8';c.beginPath();c.arc(mx,my,22,0,7);c.fill();
-      // Craters
+      c.fillStyle=g;c.beginPath();c.arc(pos.x,pos.y,55,0,7);c.fill();
+      c.fillStyle='#e8eef8';c.beginPath();c.arc(pos.x,pos.y,r,0,7);c.fill();
       c.fillStyle='#c8d0e0';
-      c.beginPath();c.arc(mx-6,my-4,5,0,7);c.fill();
-      c.beginPath();c.arc(mx+7,my+5,4,0,7);c.fill();
-      c.beginPath();c.arc(mx+2,my-8,3,0,7);c.fill();
+      c.beginPath();c.arc(pos.x-5,pos.y-3,4,0,7);c.fill();
+      c.beginPath();c.arc(pos.x+6,pos.y+4,3.5,0,7);c.fill();
+      c.beginPath();c.arc(pos.x+2,pos.y-7,2.5,0,7);c.fill();
     }
   },
   draw(c,s,t,dt){
     const tod=s.timeOfDay;
-    const {top,mid,bot,lf}=this.skyColors(tod,s.weather);
-    // Sky gradient
+    const {top,mid,bot,lf,day}=this.skyColors(tod,s.weather);
+    // 1. Sky
     const g=c.createLinearGradient(0,0,0,900);
-    g.addColorStop(0,top);g.addColorStop(0.35,mid);g.addColorStop(1,bot);
+    g.addColorStop(0,top);g.addColorStop(0.28,mid);g.addColorStop(1,bot);
     c.fillStyle=g;c.fillRect(0,0,700,900);
-
-    // Distant hills
+    // 2. Celestial body (behind everything)
+    this.drawCelestial(c,s);
+    // 3. Distant hills
     c.fillStyle=s.weather==='snow'?'#a8b8b0':'#4a6a40';
     this.poly(c,c.fillStyle,[[0,280],[120,210],[250,260],[400,190],[550,250],[700,200],[700,340],[0,340]]);
     c.fillStyle=s.weather==='snow'?'#98a898':'#3a5a32';
     this.poly(c,c.fillStyle,[[0,300],[180,240],[360,290],[520,230],[700,280],[700,380],[0,380]]);
-
-    // Ground / battlefield
+    // 4. Ground
     const groundCol=s.weather==='snow'?'#d0d8d0':s.weather==='rain'?'#4a6040':'#5a7848';
-    c.fillStyle=groundCol;
-    c.fillRect(0,340,700,560);
-    // Grass patches / snow drifts
+    c.fillStyle=groundCol;c.fillRect(0,340,700,560);
     for(let i=0;i<40;i++){
       const x=(i*137)%700,y=360+(i*89)%500;
       c.fillStyle=s.weather==='snow'?'#e8f0e8':(i%3?'#4a6840':'#6a8858');
       c.beginPath();c.ellipse(x,y,18+i%10,6,0,0,7);c.fill();
     }
-    // Path / road
     c.fillStyle=s.weather==='snow'?'#c0c8c0':'#6a5a40';
     this.poly(c,c.fillStyle,[[310,340],[390,340],[420,900],[280,900]]);
-    c.fillStyle='#0001';
-    for(let i=0;i<12;i++)c.fillRect(320+(i%3)*8,360+i*45,40,3);
-
     // Trees
     for(let i=0;i<18;i++){
-      const x=i%2?12+(i*19)%45:655+(i*17)%40;
-      const y=300+(i*67)%480;
-      const trunk='#3a2a1a';
-      c.fillStyle=trunk;c.fillRect(x-3,y,6,22);
+      const x=i%2?12+(i*19)%45:655+(i*17)%40,y=300+(i*67)%480;
+      c.fillStyle='#3a2a1a';c.fillRect(x-3,y,6,22);
       c.fillStyle=s.weather==='snow'?'#d0e0d0':'#2a4a28';
       this.poly(c,c.fillStyle,[[x-16,y],[x,y-38],[x+16,y]]);
       this.poly(c,c.fillStyle,[[x-13,y-18],[x,y-52],[x+13,y-18]]);
     }
-
-    // Sun / Moon
-    this.drawSunMoon(c,s,t);
-
-    // Castles
+    // 5. Castles
     const v=this.view;
     if(s.rocket)s.p[s.winner].done??=t;
     c.save();c.translate(350,190);c.scale(0.82,0.82);
-    this.castle(c,s.p[1-v],1-v,t,lf);
-    c.restore();
+    this.castle(c,s.p[1-v],1-v,t,lf);c.restore();
     c.save();c.translate(350,820);c.scale(0.82,0.82);
-    this.castle(c,s.p[v],v,t,lf);
-    c.restore();
-
-    // Units (sorted by depth)
+    this.castle(c,s.p[v],v,t,lf);c.restore();
+    // 6. Units
     [...s.units].sort((a,b)=>this.xy(a)[1]-this.xy(b)[1]).forEach(u=>this.unit(c,s,u,t));
-
-    // Ghost placement
+    // Ghost
     const gho=this.ghost;
     if(gho){
-      c.fillStyle='rgba(255,255,255,0.08)';
-      c.fillRect(50,470,600,190);
-      c.strokeStyle='rgba(255,255,255,0.4)';
-      c.lineWidth=2;c.setLineDash([8,6]);
+      c.fillStyle='rgba(255,255,255,0.08)';c.fillRect(50,470,600,190);
+      c.strokeStyle='rgba(255,255,255,0.4)';c.lineWidth=2;c.setLineDash([8,6]);
       if(gho.type){
         const[x,y]=this.xy(gho);
         c.beginPath();c.moveTo(x,y);c.lineTo(350,120);c.stroke();
         c.globalAlpha=gho.ok?.7:.3;
         this.unit(c,s,{...gho,side:s.turn,hp:1,max:1,shake:0},t);
         c.globalAlpha=1;
-        c.strokeStyle=gho.ok?'#8f8':'#f66';
-        c.beginPath();c.arc(x,y,40,0,7);c.stroke();
+        c.strokeStyle=gho.ok?'#8f8':'#f66';c.beginPath();c.arc(x,y,40,0,7);c.stroke();
       }else{
         const[x,y]=this.xy(gho);
         c.beginPath();c.arc(x,y,gho.r||130,0,7);c.stroke();
       }
       c.setLineDash([]);
     }
-
     // FX
     for(const f of s.fx){
       const k=(s.t-f.start)/f.dur;
       if(k<0||k>1)continue;
       if(f.type==='shot'){
         const a=this.xy(f.from),b=this.xy(f.to);
-        // Trail
-        c.strokeStyle=(f.col||'#ffd45e')+'66';
-        c.lineWidth=4;c.lineCap='round';
+        c.strokeStyle=(f.col||'#ffd45e')+'66';c.lineWidth=4;c.lineCap='round';
         c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke();
-        // Projectile
         const px=a[0]+(b[0]-a[0])*k,py=a[1]+(b[1]-a[1])*k;
-        c.fillStyle=f.col||'#ffd45e';
-        c.beginPath();c.arc(px,py,7,0,7);c.fill();
+        c.fillStyle=f.col||'#ffd45e';c.beginPath();c.arc(px,py,7,0,7);c.fill();
         c.fillStyle='#fff';c.beginPath();c.arc(px,py,3,0,7);c.fill();
-        // Spark trail
-        if(k>0.1){
-          for(let i=0;i<3;i++){
-            c.fillStyle=`rgba(255,200,80,${0.4-i*0.1})`;
-            c.beginPath();c.arc(px-(b[0]-a[0])*0.04*i,py-(b[1]-a[1])*0.04*i,4-i,0,7);c.fill();
-          }
-        }
       }else if(f.type==='boom'){
-        const[x,y]=this.xy(f.u);
-        const r=8+k*55;
-        // Shockwave ring
-        c.strokeStyle=`rgba(255,180,60,${1-k})`;
-        c.lineWidth=3+(1-k)*4;
+        const[x,y]=this.xy(f.u);const r=8+k*55;
+        c.strokeStyle=`rgba(255,180,60,${1-k})`;c.lineWidth=3+(1-k)*4;
         c.beginPath();c.arc(x,y,r*1.3,0,7);c.stroke();
-        // Core
         c.fillStyle=`rgba(255,${180-k*100|0},40,${1-k})`;
         c.beginPath();c.arc(x,y,r*0.6,0,7);c.fill();
-        // Debris
-        for(let i=0;i<6;i++){
-          const ang=i*1.05+k*2;
-          c.fillStyle=`rgba(255,150,50,${0.7-k})`;
-          c.beginPath();c.arc(x+Math.cos(ang)*r*0.8,y+Math.sin(ang)*r*0.5,3,0,7);c.fill();
-        }
       }else if(f.type==='aoe'){
-        const[x,y]=this.xy({x:f.x,y:f.y});
-        const alpha=1-k;
+        const[x,y]=this.xy({x:f.x,y:f.y});const alpha=1-k;
         c.strokeStyle=(f.col||'#ff6622')+Math.floor(alpha*180).toString(16).padStart(2,'0');
-        c.lineWidth=4;
-        c.beginPath();c.arc(x,y,f.r*(0.3+k*0.7),0,7);c.stroke();
+        c.lineWidth=4;c.beginPath();c.arc(x,y,f.r*(0.3+k*0.7),0,7);c.stroke();
         c.fillStyle=(f.col||'#ff6622')+Math.floor(alpha*40).toString(16).padStart(2,'0');
         c.beginPath();c.arc(x,y,f.r*(0.3+k*0.7),0,7);c.fill();
       }else if(f.type==='beam'){
         const a=this.xy(f.from),b=this.xy(f.to);
         const alpha=k<0.3?k/0.3:(1-k)/0.7;
         c.strokeStyle=(f.col||'#66eeff')+Math.floor(alpha*200).toString(16).padStart(2,'0');
-        c.lineWidth=6+Math.sin(k*20)*2;
-        c.lineCap='round';
-        c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke();
-        c.strokeStyle='#ffffff'+Math.floor(alpha*120).toString(16).padStart(2,'0');
-        c.lineWidth=2;
+        c.lineWidth=6+Math.sin(k*20)*2;c.lineCap='round';
         c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke();
       }else if(f.type==='storm'){
-        // Dark swirl
-        c.fillStyle=`rgba(40,30,60,${0.35*(1-k)})`;
-        c.fillRect(0,0,700,900);
+        c.fillStyle=`rgba(40,30,60,${0.35*(1-k)})`;c.fillRect(0,0,700,900);
         for(let i=0;i<12;i++){
           const ang=t*2+i*0.5;
-          c.strokeStyle=`rgba(150,130,200,${0.4*(1-k)})`;
-          c.lineWidth=2;
-          c.beginPath();
-          c.arc(350+Math.cos(ang)*80,450+Math.sin(ang)*60,40+i*15,ang,ang+1.5);
-          c.stroke();
+          c.strokeStyle=`rgba(150,130,200,${0.4*(1-k)})`;c.lineWidth=2;
+          c.beginPath();c.arc(350+Math.cos(ang)*80,450+Math.sin(ang)*60,40+i*15,ang,ang+1.5);c.stroke();
         }
+      }else if(f.type==='science'){
+        // soft glow over the player's castle
+        const cy=f.side===this.view?820:190;
+        c.fillStyle=`rgba(200,180,100,${0.25*(1-k)})`;
+        c.beginPath();c.arc(350,cy,90+k*40,0,7);c.fill();
       }else if(f.type==='text'){
         c.fillStyle=`rgba(255,255,255,${1-k*0.3})`;
-        c.font='bold 32px Georgia';
-        c.textAlign='center';
+        c.font='bold 30px Georgia';c.textAlign='center';
         c.shadowColor='#000';c.shadowBlur=8;
-        c.fillText(f.text,350,420+Math.sin(k*Math.PI)*20);
-        c.shadowBlur=0;
+        c.fillText(f.text,350,400+Math.sin(k*Math.PI)*16);c.shadowBlur=0;
       }
     }
-
     // Particles
     for(const p of s.particles){
-      p.life-=dt/(p.maxLife||1);
-      if(p.life<=0)continue;
-      p.x+=p.vx*dt;p.y+=p.vy*dt;
-      p.vy+=90*dt; // gravity
-      c.globalAlpha=Math.max(0,p.life);
-      c.fillStyle=p.col||'#ffaa44';
-      c.beginPath();c.arc(p.x,p.y,p.size||3,0,7);c.fill();
-      c.globalAlpha=1;
+      p.life-=dt/(p.maxLife||1);if(p.life<=0)continue;
+      p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=90*dt;
+      c.globalAlpha=Math.max(0,p.life);c.fillStyle=p.col||'#ffaa44';
+      c.beginPath();c.arc(p.x,p.y,p.size||3,0,7);c.fill();c.globalAlpha=1;
     }
     s.particles=s.particles.filter(p=>p.life>0);
-
     // Weather overlay
     this.drawWeather(c,s,t);
-
-    // Soft vignette / lighting overlay
-    if(lf<0.6){
-      const vig=c.createRadialGradient(350,450,100,350,450,500);
+    // Night vignette
+    if(lf<0.55){
+      const vig=c.createRadialGradient(350,450,80,350,450,520);
       vig.addColorStop(0,'rgba(0,0,0,0)');
-      vig.addColorStop(1,`rgba(0,5,20,${(0.6-lf)*0.7})`);
+      vig.addColorStop(1,`rgba(0,5,20,${(0.55-lf)*0.85})`);
       c.fillStyle=vig;c.fillRect(0,0,700,900);
     }
   }
@@ -896,20 +864,27 @@ function start(civ,pvp){
 }
 function info(p,label){
   const c=CFG.civs[p.civ];
-  return`<b style="color:${c.color}">${label} ${c.name}</b> · ${CFG.eras[p.era-1]}<br>
-  🏰 ${p.castle} 🧱 ${p.wall} 🔵 ${p.shield} ⚡ ${p.energy}${p.launch?` · 🚀 старт через ${p.launch}`:''}<br>
-  <small>${c.perk}</small>`;
+  const sci=p.science>=3?'🏛️ Институт':p.science?`📚 Университет ×${p.science}`:'';
+  return`<b style="color:${c.color}">${label} ${c.name}</b>
+  <div class="stat-row">
+    <span class="stat">🏰 ${p.castle}</span>
+    <span class="stat">🧱 ${p.wall}</span>
+    <span class="stat">🔵 ${p.shield}</span>
+    <span class="stat">⚡ ${p.energy}</span>
+    ${p.launch?`<span class="stat">🚀 ${p.launch}</span>`:''}
+  </div>
+  <small>${CFG.eras[p.era-1]}${sci?' · '+sci:''} · ${c.perk}</small>`;
 }
 function weatherLabel(s){
   const w={clear:'☀️ Ясно',rain:'🌧️ Дождь',snow:'❄️ Снег',fog:'🌫️ Туман'}[s.weather]||'';
-  const tod=s.timeOfDay;
-  const time=tod<0.22||tod>0.78?'🌙 Ночь':tod<0.32?'🌅 Рассвет':tod<0.68?'☀️ День':'🌇 Закат';
+  const day=Render.isDay(s.timeOfDay);
+  const time=day?(s.timeOfDay<0.15||s.timeOfDay>0.4?'🌅 Рассвет/Закат':'☀️ День'):'🌙 Ночь';
   return`<div id="weather-info">${time} · ${w}</div>`;
 }
 function btn(icon,name,cost,desc,ok,fn,cls=''){
   const b=document.createElement('button');
   b.className=cls+(ok?'':' off');
-  b.innerHTML=`<em>${cost??'✓'}</em><i>${icon}</i><b>${name}</b><span>${desc}</span>`;
+  b.innerHTML=`<em>${cost??'✓'}</em><div class="card-art">${icon}</div><b>${name}</b><span>${desc}</span>`;
   b.onpointerdown=e=>{
     if(busy)return;
     if(!ok){$('#hint').textContent=name+': '+desc;return}
@@ -923,19 +898,30 @@ function hud(){
   const v=Render.view,p=S.p[v],mine=S.turn===v&&!busy;
   $('#top').innerHTML=info(S.p[1-v],two?'Соперник:':'Бот:')+weatherLabel(S);
   $('#bot').innerHTML=info(p,'Вы:');
+  // Separate era / space actions
+  const actions=$('#actions');actions.innerHTML='';
+  const e=Game.price(p);
+  const eraBtn=document.createElement('button');
+  eraBtn.className='era-btn e'+p.era+(mine&&p.acts>0&&e&&p.energy>=e?'':'');
+  eraBtn.disabled=!(mine&&p.acts>0&&e&&p.energy>=e);
+  eraBtn.innerHTML=e?`🏛️ ${CFG.eras[p.era]} · ${e}⚡`:`🏛️ Максимум`;
+  eraBtn.onclick=()=>{if(!eraBtn.disabled){act('advance');beep(520);hud()}};
+  actions.appendChild(eraBtn);
+  const sc=CFG.spaceCost[p.space];
+  const spBtn=document.createElement('button');
+  spBtn.className='space-btn';
+  spBtn.disabled=!(mine&&p.acts>0&&p.era>4&&!p.launch&&p.energy>=sc);
+  spBtn.innerHTML=`🚀 ${CFG.spaceNames[p.space]||'Старт'} · ${sc||'—'}⚡`;
+  spBtn.onclick=()=>{if(!spBtn.disabled){act('space');beep(520);hud()}};
+  actions.appendChild(spBtn);
+  // Hand
   $('#hand').innerHTML='';
   p.hand.forEach((k,i)=>{
     const c=CFG.cards[k],u=c.u&&CFG.units[c.u];
-    btn(c.i,c.n,c.c,(u?`${u.hp}❤ ${u.dmg}⚔ · бьёт: ${u.t}`:c.d)+(p.era<c.e?` · эпоха ${c.e}`:''),
+    btn(c.art||c.i,c.n,c.c,(u?`${u.hp}❤ ${u.dmg}⚔ · ${u.t}`:c.d)+(p.era<c.e?` · эпоха ${c.e}`:''),
       mine&&Game.can(S,k),Object.assign(()=>act('play',i),{card:{i,key:k,place:!!c.l}}),'e'+c.e);
   });
-  const e=Game.price(p);
-  btn('🏛️','Развитие',e,e?'Новая эпоха':'Максимум',mine&&p.acts>0&&e&&p.energy>=e,()=>act('advance'),'dev');
-  const sc=CFG.spaceCost[p.space];
-  btn('🚀',CFG.spaceNames[p.space]||'Старт',sc,p.era<5?'Нужна эпоха 5':'Космопрограмма',
-    mine&&p.acts>0&&p.era>4&&!p.launch&&p.energy>=sc,()=>act('space'),'dev');
   $('#endturn').disabled=!mine;
-  $('#log').innerHTML=S.log.join('<br>');
   $('#hint').textContent=mine?`Ход ${S.n}: действий ${p.acts}. Перетащите карту на поле`:'Ход противника, подождите…';
   check();
 }
@@ -996,7 +982,6 @@ onpointercancel=()=>{drag=null;Render.ghost=null};
 })();
 </script>
 <script>
-// Онлайн
 var net=null;
 const say=t=>{$('#net').textContent=t;$('#hint').textContent=t},ID='civlk-last-kingdom-';
 function send(){net.conn.send({state:S})}
