@@ -193,12 +193,33 @@ const Game={
       p:[a,b].map(civ=>({
         civ,energy:0,castle:CFG.castle,wall:CFG.wall,shield:0,towers:0,
         era:1,off:0,space:0,launch:0,taken:0,acts:1,hand:[],deck:[],
-        science:0 // 0..3+  universities → institute
+        science:0, // universities → institute
+        // Visual settlement buildings (grow with non-combat cards)
+        houses:1, workshops:0, gov:0, crafts:0,
+        buildFlash:0 // timer for construction sparkle
       }))
     };
     s.p.forEach(p=>{for(let i=0;i<3;i++)this.draw(p)});
     this.begin(s);
     return s;
+  },
+  // Visual growth when non-combat card is played
+  grow(s,side,kind){
+    const p=s.p[side];
+    p.buildFlash=1.2;
+    if(kind==='house')p.houses=Math.min(6,p.houses+1);
+    else if(kind==='workshop')p.workshops=Math.min(4,p.workshops+1);
+    else if(kind==='gov')p.gov=Math.min(3,p.gov+1);
+    else if(kind==='craft')p.crafts=Math.min(3,p.crafts+1);
+    // construction particles near castle
+    const cy=side?120:780;
+    for(let i=0;i<14;i++){
+      this.particle(s,{
+        x:350+(Math.random()-0.5)*160,y:cy+(Math.random()-0.5)*40,
+        vx:(Math.random()-0.5)*40,vy:-20-Math.random()*50,
+        life:.7+Math.random()*.5,col:['#d4b070','#c9a85a','#fff','#8a7a50'][i%4],size:2+Math.random()*3
+      });
+    }
   },
   draw(p){
     const pool=Object.entries(CFG.cards).filter(([k,c])=>c.e<=p.era&&(!c.civ||c.civ===p.civ));
@@ -276,26 +297,51 @@ const Game={
       s.units.forEach(u=>{if(u.side!==side&&Math.hypot(u.x-at.x,u.y-at.y)<130)this.hurt(s,u,10)});
       this.fx(s,{type:'aoe',x:at.x,y:at.y,r:130,col:'#ff6622',dur:.9});
     }
-    else if(k==='wall'||k==='wall2')p.wall+=(k==='wall'?10:20)+b;
-    else if(k==='vauban'){p.wall+=15+b;p.towers=Math.min(2,p.towers+1)}
-    else if(k==='repair')p.castle=Math.min(CFG.castle,p.castle+20+b);
-    else if(k==='tower')p.towers++;
+    else if(k==='wall'||k==='wall2'){
+      p.wall+=(k==='wall'?10:20)+b;
+      this.grow(s,side,'house');
+      this.fx(s,{type:'build',side,dur:1.1});
+    }
+    else if(k==='vauban'){
+      p.wall+=15+b;p.towers=Math.min(2,p.towers+1);
+      this.grow(s,side,'gov');
+      this.fx(s,{type:'build',side,dur:1.1});
+    }
+    else if(k==='repair'){
+      p.castle=Math.min(CFG.castle,p.castle+20+b);
+      this.grow(s,side,'workshop');
+      this.fx(s,{type:'build',side,dur:1.0});
+    }
+    else if(k==='tower'){
+      p.towers++;
+      this.grow(s,side,'gov');
+      this.fx(s,{type:'build',side,dur:1.0});
+    }
     else if(k==='orbital'){
       s.units.forEach(u=>{if(u.side!==side&&Math.hypot(u.x-at.x,u.y-at.y)<130)this.hurt(s,u,30)});
       this.fx(s,{type:'aoe',x:at.x,y:at.y,r:140,col:'#88aaff',dur:1.1});
       this.fx(s,{type:'beam',from:{x:at.x,y:20},to:{x:at.x,y:at.y},col:'#aaccff',dur:.8});
     }
-    else if(k==='overhaul')p.castle=Math.min(CFG.castle,p.castle+40+b);
+    else if(k==='overhaul'){
+      p.castle=Math.min(CFG.castle,p.castle+40+b);
+      this.grow(s,side,'workshop');
+      this.grow(s,side,'craft');
+      this.fx(s,{type:'build',side,dur:1.3});
+    }
     else if(k==='ion'){
       this.fx(s,{type:'shot',from:this.keep(side),to:this.keep(1-side),col:'#66eeff',dur:.7});
       this.fx(s,{type:'beam',from:this.keep(side),to:this.keep(1-side),col:'#44ddff',dur:1});
       this.siege(s,1-side,25);
     }
     else if(k==='shield')p.shield=30;
-    else if(k==='mob')p.acts+=2;
+    else if(k==='mob'){
+      p.acts+=2;
+      this.grow(s,side,'house');
+    }
     else if(k==='science'){
       p.off=2;
       p.science=Math.min(4,p.science+1);
+      this.grow(s,side,'gov');
       this.fx(s,{type:'science',side,dur:1.6});
     }
     else {
@@ -320,8 +366,11 @@ const Game={
     const p=s.p[s.turn],c=this.price(p);
     if(s.winner!==null||!p.acts||c===null||p.energy<c)return false;
     p.energy-=c;p.acts--;p.era++;p.off=0;p.wall+=10;
+    this.grow(s,s.turn,'house');
+    this.grow(s,s.turn,'craft');
     this.say(s,s.turn,'перешла в эпоху «'+CFG.eras[p.era-1]+'»');
     this.fx(s,{type:'text',text:'Новая эпоха: '+CFG.eras[p.era-1],dur:1.8});
+    this.fx(s,{type:'build',side:s.turn,dur:1.4});
     for(let i=0;i<20;i++){
       this.particle(s,{
         x:350+(Math.random()-0.5)*200,y:450,
@@ -345,6 +394,18 @@ const Game={
     let a=Math.min(p.shield,d);p.shield-=a;d-=a;p.taken+=d;
     a=Math.min(p.wall,d);p.wall-=a;d-=a;
     p.castle=Math.max(0,p.castle-d);
+    // Damage visual on castle
+    if(d>0){
+      this.fx(s,{type:'castleHit',side,dur:.9});
+      const cy=side?120:780;
+      for(let i=0;i<12;i++){
+        this.particle(s,{
+          x:350+(Math.random()-0.5)*120,y:cy+(Math.random()-0.5)*30,
+          vx:(Math.random()-0.5)*70,vy:-40-Math.random()*50,
+          life:.5+Math.random()*.4,col:['#ff8844','#cc5522','#8a4a20','#555'][i%4],size:2+Math.random()*4
+        });
+      }
+    }
     if(p.launch&&p.taken>=CFG.launchBreak){
       p.launch=0;p.space=2;
       this.fx(s,{type:'text',text:'Запуск сорван!',dur:2.2});
@@ -496,131 +557,326 @@ const Render={
     c.fillStyle=col;c.fillRect(x,y,w,h);
     if(shade){c.fillStyle='#0003';c.fillRect(x+w*.6,y,w*.4,h)}
   },
-  // Science buildings on castle
-  drawScience(c,p,t){
+  // ── Stone / brick texture helper ──
+  stoneWall(c,x,y,w,h,ru,dmg=0){
+    // base
+    c.fillStyle=ru?'#7a3228':'#9a8c70';
+    c.fillRect(x,y,w,h);
+    // mortar grid
+    const bw=14,bh=10;
+    for(let row=0;row<Math.ceil(h/bh);row++){
+      const off=(row%2)*(bw/2);
+      for(let col=-1;col<Math.ceil(w/bw)+1;col++){
+        const sx=x+col*bw+off, sy=y+row*bh;
+        if(sx+2<x||sx>x+w-2)continue;
+        const shade=ru
+          ?(row+col)%3===0?'#8a3a30':(row+col)%3===1?'#6a2820':'#7a2e26'
+          :(row+col)%3===0?'#a89878':(row+col)%3===1?'#8a7c60':'#9a8c6e';
+        c.fillStyle=shade;
+        c.fillRect(Math.max(x,sx)+1,sy+1,Math.min(bw-2,x+w-sx-1),bh-2);
+        // highlight edge
+        c.fillStyle='#fff1';
+        c.fillRect(Math.max(x,sx)+1,sy+1,Math.min(bw-2,x+w-sx-1),1);
+      }
+    }
+    // damage cracks
+    if(dmg>0.35){
+      c.strokeStyle=`rgba(20,10,5,${0.35+dmg*0.4})`;
+      c.lineWidth=1.5;
+      c.beginPath();
+      c.moveTo(x+w*0.2,y);c.lineTo(x+w*0.35,y+h*0.6);c.lineTo(x+w*0.25,y+h);
+      c.moveTo(x+w*0.7,y+h*0.1);c.lineTo(x+w*0.55,y+h*0.5);c.lineTo(x+w*0.65,y+h);
+      c.stroke();
+    }
+    if(dmg>0.65){
+      // missing chunks
+      c.fillStyle='#3a2a1a';
+      c.fillRect(x+w*0.4,y+h*0.3,w*0.12,h*0.25);
+      c.fillRect(x+w*0.75,y+h*0.55,w*0.1,h*0.2);
+    }
+  },
+  // Small house
+  house(c,x,y,ru,scale=1,lf=1){
+    c.save();c.translate(x,y);c.scale(scale,scale);
+    const wall=ru?'#8a4a38':'#c8b898';
+    const roof=ru?'#3a5a40':'#3a4a7a';
+    this.box(c,wall,-14,-18,28,22);
+    this.poly(c,roof,[[-17,-18],[0,-34],[17,-18]]);
+    // door
+    c.fillStyle='#2a1a10';c.fillRect(-4,-6,8,10);
+    // window
+    const win=lf<0.45?'#ffe8a0':'#2a2018';
+    c.fillStyle=win;c.fillRect(6,-12,7,6);c.fillRect(-13,-12,7,6);
+    if(lf<0.45){c.fillStyle='rgba(255,220,100,0.15)';c.beginPath();c.arc(0,-8,18,0,7);c.fill()}
+    c.restore();
+  },
+  // Workshop / craft yard
+  workshop(c,x,y,ru){
+    c.save();c.translate(x,y);
+    const wall=ru?'#6a4a30':'#8a7a58';
+    this.box(c,wall,-18,-16,36,20);
+    // open roof beams
+    c.strokeStyle='#4a3a20';c.lineWidth=2;
+    c.beginPath();c.moveTo(-18,-16);c.lineTo(0,-28);c.lineTo(18,-16);c.stroke();
+    // anvil / bench
+    c.fillStyle='#3a3a3a';c.fillRect(-6,-4,12,6);
+    // smoke
+    c.fillStyle='rgba(160,160,160,0.3)';
+    c.beginPath();c.arc(8,-22,5,0,7);c.fill();
+    c.restore();
+  },
+  // Government / civic building
+  govBuilding(c,x,y,ru,lf){
+    c.save();c.translate(x,y);
+    const wall=ru?'#9a5a40':'#d0c0a0';
+    this.box(c,wall,-20,-28,40,32);
+    // columns
+    c.fillStyle=ru?'#c9a060':'#e8dcc0';
+    for(const cx of[-12,0,12])c.fillRect(cx-3,-28,6,28);
+    // pediment
+    this.poly(c,ru?'#7a4a28':'#b0a080',[[-22,-28],[0,-44],[22,-28]]);
+    // flag
+    c.fillStyle=ru?'#b8433a':'#3f6fb5';
+    c.fillRect(-1,-58,2,16);
+    c.beginPath();c.moveTo(1,-58);c.lineTo(14,-52);c.lineTo(1,-46);c.fill();
+    const win=lf<0.45?'#ffe8a0':'#2a2018';
+    c.fillStyle=win;c.fillRect(-8,-18,6,8);c.fillRect(2,-18,6,8);
+    c.restore();
+  },
+  // Science / university
+  drawScience(c,p,t,lf){
     if(!p.science)return;
     const n=Math.min(3,p.science);
     const institute=p.science>=3;
     for(let i=0;i<n;i++){
-      const bx=-70+i*48, by=28;
+      const bx=-95+i*55, by=55;
       if(institute&&i===1){
-        // central institute
-        this.box(c,'#c8b890',bx-8,by-38,40,42);
-        this.box(c,'#a09070',bx-4,by-48,32,12);
-        // dome
+        this.box(c,'#c8b890',bx-10,by-42,44,46);
+        this.box(c,'#a09070',bx-6,by-52,36,12);
         c.fillStyle='#8a7a50';
-        c.beginPath();c.arc(bx+12,by-48,16,Math.PI,0);c.fill();
-        // flag
-        c.fillStyle='#d4a030';c.fillRect(bx+11,by-72,2,18);
-        c.beginPath();c.moveTo(bx+13,by-72);c.lineTo(bx+26,by-66);c.lineTo(bx+13,by-60);c.fill();
-        // windows glow
-        c.fillStyle='#ffe8a0';c.fillRect(bx,by-28,8,10);c.fillRect(bx+16,by-28,8,10);
+        c.beginPath();c.arc(bx+12,by-52,18,Math.PI,0);c.fill();
+        c.fillStyle='#d4a030';c.fillRect(bx+11,by-78,2,20);
+        c.beginPath();c.moveTo(bx+13,by-78);c.lineTo(bx+28,by-70);c.lineTo(bx+13,by-62);c.fill();
+        c.fillStyle=lf<0.45?'#ffe8a0':'#2a2018';
+        c.fillRect(bx,by-30,10,12);c.fillRect(bx+18,by-30,10,12);
       }else{
-        // small university hall
-        this.box(c,'#d0c0a0',bx,by-22,28,26);
-        this.poly(c,'#8a6a40',[[bx-3,by-22],[bx+14,by-38],[bx+31,by-22]]);
-        c.fillStyle='#3a2a18';c.fillRect(bx+10,by-6,8,10);
-        c.fillStyle='#ffe8a088';c.fillRect(bx+4,by-16,6,7);c.fillRect(bx+18,by-16,6,7);
+        this.box(c,'#d0c0a0',bx,by-24,30,28);
+        this.poly(c,'#8a6a40',[[bx-3,by-24],[bx+15,by-40],[bx+33,by-24]]);
+        c.fillStyle='#3a2a18';c.fillRect(bx+11,by-8,8,12);
+        c.fillStyle=lf<0.45?'#ffe8a0':'#2a2018';
+        c.fillRect(bx+4,by-18,7,8);c.fillRect(bx+19,by-18,7,8);
       }
     }
   },
+  // Full settlement castle
   castle(c,p,side,t,lf){
     const ru=p.civ==='ru',e=p.era;
-    const main=e>=4?'#7a9aaa':(ru?'#9a3a32':'#c0b090');
-    const mainDark=e>=4?'#5a7a8a':(ru?'#6a2820':'#8a7858');
-    const roof=ru?'#2e5a42':'#2e4a7a';
-    const roofLight=ru?'#3e7a5a':'#3e6aaa';
-    const h=85+e*18;
+    const main=e>=4?'#6a8a9a':(ru?'#8a3a32':'#b8a888');
+    const mainDark=e>=4?'#4a6a7a':(ru?'#5a241c':'#7a6a50');
+    const roof=ru?'#2a4a38':'#2a3a6a';
+    const roofLight=ru?'#3a6a50':'#3a5a9a';
+    const h=90+e*16;
+    const dmg=1-p.castle/CFG.castle; // 0 healthy → 1 ruined
     c.save();
+
+    // Ground platform under whole settlement
+    c.fillStyle=ru?'#4a3828':'#5a4a38';
+    this.poly(c,c.fillStyle,[[-200,85],[200,85],[170,30],[-170,30]]);
+    c.fillStyle='#0002';
+    this.poly(c,c.fillStyle,[[-170,30],[170,30],[150,18],[-150,18]]);
+
+    // ── Outer walls with detailed stone texture ──
+    const wallH=22+Math.min(40,Math.floor(p.wall/4));
+    // Front wall
+    this.stoneWall(c,-140,50,280,wallH,ru,dmg);
+    // Battlements
+    for(let i=0;i<14;i++){
+      const bx=-138+i*20;
+      this.stoneWall(c,bx,50-14,14,16,ru,dmg*0.5);
+    }
+    // Gate
+    c.fillStyle='#1a1208';
+    c.fillRect(-18,50+wallH*0.25,36,wallH*0.75);
+    c.fillStyle=ru?'#5a3020':'#6a5a40';
+    c.beginPath();c.moveTo(-18,50+wallH*0.25);c.quadraticCurveTo(0,50-8,18,50+wallH*0.25);c.fill();
+
+    // ── Residential houses (lower field) ──
+    const housePos=[[-155,72],[-120,78],[-85,70],[90,75],[125,80],[155,72]];
+    for(let i=0;i<Math.min(p.houses,housePos.length);i++){
+      this.house(c,housePos[i][0],housePos[i][1],ru,0.85+i%2*0.15,lf);
+    }
+
+    // ── Workshops / craft yards ──
+    const wsPos=[[-160,42],[-50,78],[55,78],[150,45]];
+    for(let i=0;i<Math.min(p.workshops,wsPos.length);i++){
+      this.workshop(c,wsPos[i][0],wsPos[i][1],ru);
+    }
+
+    // ── Craft stalls ──
+    for(let i=0;i<p.crafts;i++){
+      const cx=-30+i*35, cy=82;
+      c.fillStyle=ru?'#6a4a28':'#8a7050';
+      c.fillRect(cx-10,cy-12,20,14);
+      c.fillStyle='#c9a060';c.fillRect(cx-12,cy-14,24,3);
+    }
+
+    // ── Government buildings ──
+    const govPos=[[-110,38],[110,38]];
+    for(let i=0;i<Math.min(p.gov,govPos.length);i++){
+      this.govBuilding(c,govPos[i][0],govPos[i][1],ru,lf);
+    }
+
+    // ── Main keep (cultural centerpiece) ──
     // Shadow
-    c.fillStyle=`rgba(0,0,0,${0.22*lf})`;
-    c.beginPath();c.ellipse(0,55,110,22,0,0,7);c.fill();
-    // Base hill
-    this.poly(c,ru?'#5a4030':'#6a5a40',[[-130,60],[130,60],[100,20],[-100,20]]);
-    this.poly(c,'#4a3828',[[-100,20],[100,20],[80,5],[-80,5]]);
-    // Lower wall + battlements
-    this.box(c,mainDark,-95,-20,190,80);
-    for(let i=0;i<9;i++)this.box(c,main,-92+i*22,-32,14,16,false);
-    // Keep
-    this.box(c,main,-55,-h,110,h+40);
-    c.strokeStyle='#0002';c.lineWidth=1;
-    for(let i=1;i<5;i++){c.beginPath();c.moveTo(-55+i*22,-h+5);c.lineTo(-55+i*22,40);c.stroke()}
-    // Side towers
-    for(const dx of[-78,48]){
-      this.box(c,main,dx,-h*.75,32,h*.75+55);
-      for(let i=0;i<3;i++)this.box(c,mainDark,dx-2+i*12,-h*.75-12,10,14,false);
-      this.poly(c,roof,[[dx-6,-h*.75],[dx+16,-h*.75-(ru?48:38)],[dx+38,-h*.75]]);
-      c.strokeStyle=roofLight;c.lineWidth=2;
-      c.beginPath();c.moveTo(dx+2,-h*.75-5);c.lineTo(dx+16,-h*.75-(ru?40:30));c.stroke();
+    c.fillStyle=`rgba(0,0,0,${0.2*lf})`;
+    c.beginPath();c.ellipse(0,48,95,16,0,0,7);c.fill();
+
+    // Base plinth
+    this.box(c,mainDark,-70,-10,140,55);
+
+    // Main body
+    this.box(c,main,-58,-h,116,h+50);
+    // Vertical stone seams
+    c.strokeStyle='#0003';c.lineWidth=1.5;
+    for(let i=1;i<5;i++){
+      c.beginPath();c.moveTo(-58+i*23,-h+4);c.lineTo(-58+i*23,40);c.stroke();
     }
-    // Central roof / dome
-    if(ru&&e<4){
+    // Horizontal bands
+    for(let band=1;band<3;band++){
+      c.fillStyle='#0002';c.fillRect(-58,-h+band*(h/3),116,3);
+    }
+
+    // Side towers of keep
+    for(const dx of[-82,52]){
+      this.box(c,main,dx,-h*0.72,32,h*0.72+48);
+      // battlements
+      for(let i=0;i<3;i++)this.box(c,mainDark,dx-1+i*11,-h*0.72-12,10,14,false);
+      // roof
+      if(ru){
+        // onion
+        c.fillStyle='#c9a030';
+        c.beginPath();c.ellipse(dx+16,-h*0.72-8,14,18,0,0,7);c.fill();
+        this.poly(c,'#c9a030',[[dx+6,-h*0.72-20],[dx+16,-h*0.72-42],[dx+26,-h*0.72-20]]);
+        c.strokeStyle='#e8d070';c.lineWidth=2;
+        c.beginPath();c.moveTo(dx+16,-h*0.72-42);c.lineTo(dx+16,-h*0.72-52);c.stroke();
+      }else{
+        this.poly(c,roof,[[dx-4,-h*0.72],[dx+16,-h*0.72-36],[dx+36,-h*0.72]]);
+        c.strokeStyle=roofLight;c.lineWidth=2;
+        c.beginPath();c.moveTo(dx+4,-h*0.72-6);c.lineTo(dx+16,-h*0.72-28);c.stroke();
+      }
+    }
+
+    // Central roof / cultural crown
+    if(ru){
+      // big onion dome
       c.fillStyle='#c9a030';
-      c.beginPath();c.arc(0,-h-18,26,0,Math.PI*2);c.fill();
-      this.poly(c,'#c9a030',[[-16,-h-28],[0,-h-62],[16,-h-28]]);
+      c.beginPath();c.ellipse(0,-h-6,32,28,0,0,7);c.fill();
+      this.poly(c,'#c9a030',[[-18,-h-24],[0,-h-58],[18,-h-24]]);
+      // cross
       c.strokeStyle='#e8d070';c.lineWidth=3;
-      c.beginPath();c.moveTo(0,-h-62);c.lineTo(0,-h-78);c.moveTo(-8,-h-70);c.lineTo(8,-h-70);c.stroke();
+      c.beginPath();c.moveTo(0,-h-58);c.lineTo(0,-h-74);
+      c.moveTo(-9,-h-66);c.lineTo(9,-h-66);c.stroke();
+      // smaller side domes
+      for(const sx of[-38,38]){
+        c.fillStyle='#b89028';
+        c.beginPath();c.ellipse(sx,-h+8,12,14,0,0,7);c.fill();
+      }
     }else{
-      this.poly(c,roof,[[-60,-h],[0,-h-(e>=4?85:58)],[60,-h]]);
-      c.strokeStyle=roofLight;c.lineWidth=2;
-      c.beginPath();c.moveTo(-30,-h-10);c.lineTo(0,-h-(e>=4?70:45));c.lineTo(30,-h-10);c.stroke();
+      // French steep slate roof + spire
+      this.poly(c,roof,[[-64,-h],[0,-h-(e>=4?90:62)],[64,-h]]);
+      c.strokeStyle=roofLight;c.lineWidth=2.5;
+      c.beginPath();c.moveTo(-30,-h-8);c.lineTo(0,-h-(e>=4?75:50));c.lineTo(30,-h-8);c.stroke();
+      // spire tip
+      c.fillStyle='#c9a85a';
+      c.beginPath();c.moveTo(-4,-h-(e>=4?90:62));c.lineTo(0,-h-(e>=4?110:78));c.lineTo(4,-h-(e>=4?90:62));c.fill();
+      // fleur-like ornament
+      c.fillStyle='#d4b060';
+      c.beginPath();c.arc(0,-h-(e>=4?112:80),4,0,7);c.fill();
     }
-    // Windows
+
+    // Windows with glow
     const winCol=lf<0.45?'#ffe08a':'#2a2018';
     for(let r=0;r<e+1;r++){
-      for(const wx of[-28,-6,16]){
-        c.fillStyle=winCol;c.fillRect(wx,-h+18+r*28,11,15);
+      for(const wx of[-30,-8,14]){
+        c.fillStyle=winCol;c.fillRect(wx,-h+20+r*26,12,14);
+        // frame
+        c.strokeStyle='#0004';c.lineWidth=1;c.strokeRect(wx,-h+20+r*26,12,14);
         if(lf<0.45){
           c.fillStyle='rgba(255,220,100,0.12)';
-          c.beginPath();c.arc(wx+5.5,-h+25+r*28,16,0,7);c.fill();
+          c.beginPath();c.arc(wx+6,-h+27+r*26,14,0,7);c.fill();
         }
       }
     }
+
+    // Industrial chimney era 3
     if(e===3){
-      this.box(c,'#4a3a30',-110,-70,20,120);
-      c.fillStyle='rgba(180,180,180,0.35)';
-      for(let i=0;i<4;i++){c.beginPath();c.arc(-100,-85-(t*20+i*28)%90,10+i*2.5,0,7);c.fill()}
-    }
-    // Walls by strength
-    const rows=Math.ceil(p.wall/18);
-    for(let r=0;r<rows;r++){
-      for(let i=0;i<10;i++){
-        c.fillStyle=ru?(r%2?'#8a3a30':'#7a2a20'):(r%2?'#a09070':'#908060');
-        c.fillRect(-100+i*21+(r%2)*6,48-r*14,18,12);
-        c.fillStyle='#0002';c.fillRect(-100+i*21+(r%2)*6+14,48-r*14,4,12);
+      this.box(c,'#4a3a30',-120,-75,18,115);
+      c.fillStyle='rgba(160,160,160,0.35)';
+      for(let i=0;i<4;i++){
+        c.beginPath();c.arc(-111,-90-(t*18+i*26)%85,9+i*2,0,7);c.fill();
       }
     }
+
+    // Damage smoke / fire on keep
+    if(dmg>0.4){
+      c.fillStyle=`rgba(40,30,25,${0.25*dmg})`;
+      for(let i=0;i<3;i++){
+        c.beginPath();c.arc(-20+i*20,-h*0.4+(t*15+i*20)%30,12+i*3,0,7);c.fill();
+      }
+    }
+    if(dmg>0.7){
+      // fire flicker
+      c.fillStyle=`rgba(255,${100+Math.sin(t*8)*40|0},20,0.5)`;
+      c.beginPath();c.arc(10,-h*0.3,8+Math.sin(t*6)*3,0,7);c.fill();
+    }
+
     // Defense towers
     for(let i=0;i<p.towers;i++){
-      const tx=(side?-1:1)*(105+i*6),ty=i?65:-65;
-      this.box(c,main,tx-16,ty-55,32,70);
-      this.poly(c,roof,[[tx-20,ty-55],[tx,ty-82],[tx+20,ty-55]]);
+      const tx=(side?-1:1)*(130+i*8),ty=i?55:-40;
+      this.stoneWall(c,tx-16,ty-50,32,65,ru,0);
+      if(ru){
+        c.fillStyle='#c9a030';
+        c.beginPath();c.ellipse(tx,-50+ty-8,12,14,0,0,7);c.fill();
+      }else{
+        this.poly(c,roof,[[tx-18,ty-50],[tx,ty-78],[tx+18,ty-50]]);
+      }
       c.fillStyle=CFG.civs[p.civ].color;
-      c.fillRect(tx+14,ty-70,3,28);
-      c.beginPath();c.moveTo(tx+17,ty-70);c.lineTo(tx+32,ty-62);c.lineTo(tx+17,ty-54);c.fill();
+      c.fillRect(tx+12,ty-68,3,26);
+      c.beginPath();c.moveTo(tx+15,ty-68);c.lineTo(tx+30,ty-60);c.lineTo(tx+15,ty-52);c.fill();
     }
+
     // Science buildings
-    this.drawScience(c,p,t);
-    // Shield
+    this.drawScience(c,p,t,lf);
+
+    // Construction flash
+    if(p.buildFlash>0){
+      p.buildFlash-=0.016;
+      const a=Math.min(1,p.buildFlash);
+      c.fillStyle=`rgba(255,220,120,${0.15*a})`;
+      c.beginPath();c.ellipse(0,20,160,70,0,0,7);c.fill();
+    }
+
+    // Energy shield
     if(p.shield>0){
       const pulse=0.7+Math.sin(t*3)*0.15;
       c.strokeStyle=`rgba(100,210,255,${0.5*pulse})`;c.lineWidth=5;
-      c.beginPath();c.ellipse(0,-25,125,175,0,0,7);c.stroke();
-      c.strokeStyle=`rgba(150,230,255,${0.22*pulse})`;c.lineWidth=10;
-      c.beginPath();c.ellipse(0,-25,125,175,0,0,7);c.stroke();
+      c.beginPath();c.ellipse(0,-20,145,185,0,0,7);c.stroke();
+      c.strokeStyle=`rgba(150,230,255,${0.2*pulse})`;c.lineWidth=10;
+      c.beginPath();c.ellipse(0,-20,145,185,0,0,7);c.stroke();
     }
-    // Space
+
+    // Space program
     if(p.space){
-      const sx=side?25:-25,up=p.done?(t-p.done)*160:0;
-      this.box(c,'#4a5560',sx-35,-h-85,70,10);
+      const sx=side?30:-30,up=p.done?(t-p.done)*160:0;
+      this.box(c,'#4a5560',sx-38,-h-80,76,10);
       if(p.space>1){
-        this.box(c,'#e8e0d0',sx-10,-h-155-up,20,70);
-        this.poly(c,'#c33',[[sx-10,-h-155-up],[sx,-h-185-up],[sx+10,-h-155-up]]);
+        this.box(c,'#e8e0d0',sx-11,-h-150-up,22,72);
+        this.poly(c,'#c33',[[sx-11,-h-150-up],[sx,-h-182-up],[sx+11,-h-150-up]]);
         if(up>5){
-          this.poly(c,'#fa3',[[sx-12,-h-85-up],[sx,-h-30-up],[sx+12,-h-85-up]]);
+          this.poly(c,'#fa3',[[sx-13,-h-80-up],[sx,-h-25-up],[sx+13,-h-80-up]]);
           for(let i=0;i<3;i++){
             c.fillStyle=`rgba(255,${150+i*30},40,0.55)`;
-            c.beginPath();c.arc(sx+(Math.random()-0.5)*10,-h-20-up+i*8,6+i*2,0,7);c.fill();
+            c.beginPath();c.arc(sx+(Math.random()-0.5)*10,-h-18-up+i*8,6+i*2,0,7);c.fill();
           }
         }
       }
@@ -813,11 +1069,24 @@ const Render={
           c.strokeStyle=`rgba(150,130,200,${0.4*(1-k)})`;c.lineWidth=2;
           c.beginPath();c.arc(350+Math.cos(ang)*80,450+Math.sin(ang)*60,40+i*15,ang,ang+1.5);c.stroke();
         }
-      }else if(f.type==='science'){
-        // soft glow over the player's castle
+      }else if(f.type==='science'||f.type==='build'){
         const cy=f.side===this.view?820:190;
-        c.fillStyle=`rgba(200,180,100,${0.25*(1-k)})`;
-        c.beginPath();c.arc(350,cy,90+k*40,0,7);c.fill();
+        const col=f.type==='science'?'200,180,100':'220,190,100';
+        c.fillStyle=`rgba(${col},${0.28*(1-k)})`;
+        c.beginPath();c.arc(350,cy,100+k*50,0,7);c.fill();
+        for(let i=0;i<6;i++){
+          const ang=t*2+i,rr=40+k*60;
+          c.fillStyle=`rgba(255,230,150,${0.6*(1-k)})`;
+          c.beginPath();c.arc(350+Math.cos(ang)*rr,cy-20-k*40+Math.sin(ang*1.5)*15,3,0,7);c.fill();
+        }
+      }else if(f.type==='castleHit'){
+        const cy=f.side===this.view?820:190;
+        // red flash + shake ring
+        c.fillStyle=`rgba(255,60,30,${0.3*(1-k)})`;
+        c.beginPath();c.arc(350,cy,80+k*60,0,7);c.fill();
+        c.strokeStyle=`rgba(255,120,40,${0.7*(1-k)})`;
+        c.lineWidth=4;
+        c.beginPath();c.arc(350,cy,50+k*90,0,7);c.stroke();
       }else if(f.type==='text'){
         c.fillStyle=`rgba(255,255,255,${1-k*0.3})`;
         c.font='bold 30px Georgia';c.textAlign='center';
