@@ -1,0 +1,10 @@
+{
+  "name": "civilizations-duel-mvp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Mobile-first online card strategy duel: Russia vs France",
+  "main": "server.js",
+  "scripts": {"start": "node server.js", "check": "node --check server.js && node --check public/client.js"},
+  "engines": {"node": ">=20"},
+  "dependencies": {"express": "^4.21.2", "socket.io": "^4.8.1"}
+}
