@@ -30,7 +30,7 @@ const clone = x => JSON.parse(JSON.stringify(x));
 function drawCard(p) { const c = CARD_POOL[Math.floor(Math.random()*CARD_POOL.length)]; p.hand.push({ ...clone(c), uid: crypto.randomUUID() }); }
 function makePlayer(socketId, name, civ) { const p = { socketId, name: String(name || 'Игрок').slice(0,20), civ, hp:100, wall:40, shield:0, epoch:1, energy:1, hand:[], units:[], deckLeft:40, extra:false, actionsUsed:0, hasStarted:false }; for(let i=0;i<3;i++) drawCard(p); return p; }
 function publicState(room) { return { code:room.code, started:room.started, players:room.players.map((p,i)=>({ slot:i, name:p.name, civ:p.civ, hp:p.hp, wall:p.wall, shield:p.shield, epoch:p.epoch, energy:p.energy, handCount:p.hand.length, units:p.units, deckLeft:p.deckLeft })), turn:room.turn, round:room.round, log:room.log.slice(-12), winner:room.winner }; }
-function sendState(room) { room.players.forEach((p,i)=>io.to(p.socketId).emit('game:state',{...publicState(room), you:i, hand:p.hand})); }
+function sendState(room) { room.players.forEach((p,i)=>{ if(p.socketId) io.to(p.socketId).emit('game:state',{...publicState(room), you:i, hand:p.hand}); }); }
 function log(room, text) { room.log.push(text); if(room.log.length>30) room.log.shift(); }
 function beginTurn(room) {
   const p=room.players[room.turn], enemy=room.players[1-room.turn];
@@ -47,6 +47,44 @@ function damageFort(p, amount) { let left=amount; if(p.wall>0){const hit=Math.mi
 function nextTurn(room) { if(room.winner!==null)return; room.turn=1-room.turn; room.round++; beginTurn(room); }
 function fail(socket,msg){socket.emit('game:error',msg);}
 
+function playCard(room, idx, uid) {
+  const p=room.players[idx], enemy=room.players[1-idx];
+  const ci=p.hand.findIndex(c=>c.uid===uid); if(ci<0)return false;
+  const card=p.hand[ci]; if(card.cost>p.energy)return false;
+  if(card.effect==='epoch'&&p.epoch>=5)return false;
+  if(card.effect==='extra'&&p.extra)return false;
+  p.energy-=card.cost; p.hand.splice(ci,1); p.actionsUsed++;
+  switch(card.effect){
+    case 'wall': p.wall=Math.min(150,p.wall+card.value); log(room,`${p.civ}: укрепления усилены на ${card.value}.`); break;
+    case 'repair': p.hp=Math.min(100,p.hp+card.value); log(room,`${p.civ}: замок отремонтирован.`); break;
+    case 'unit': p.units.push({id:crypto.randomUUID(),name:card.unit,hp:card.hp,maxHp:card.hp,damage:card.damage}); log(room,`${p.civ}: размещено подразделение «${card.unit}».`); break;
+    case 'bomb': enemy.units.forEach(u=>u.hp-=card.value); enemy.units=enemy.units.filter(u=>u.hp>0); log(room,`${p.civ}: бомбардировка нанесла урон подразделениям противника.`); break;
+    case 'storm': p.units=[]; enemy.units=[]; log(room,'Буря уничтожила все подразделения на поле.'); break;
+    case 'shield': p.shield=Math.min(60,p.shield+card.value); log(room,`${p.civ}: энергетический щит усилен.`); break;
+    case 'epoch': p.epoch=Math.min(5,p.epoch+1); log(room,`${p.civ} перешла в эпоху ${p.epoch}.`); break;
+    case 'extra': p.extra=true; log(room,`${p.civ}: мобилизация — можно сыграть ещё одну карту.`); break;
+  }
+  if(enemy.hp<=0)room.winner=idx;
+  return true;
+}
+function botTurn(room) {
+  if(!room.bot || room.turn!==1 || room.winner!==null)return;
+  const bot=room.players[1];
+  const act=()=>{
+    if(room.turn!==1||room.winner!==null)return;
+    const legal=bot.hand.filter(c=>c.cost<=bot.energy && !(c.effect==='epoch'&&bot.epoch>=5) && !(c.effect==='extra'&&bot.extra));
+    if(bot.actionsUsed < (bot.extra?2:1) && legal.length){
+      const score=c=>({unit:9,repair:bot.hp<75?12:2,wall:bot.wall<35?11:3,shield:bot.shield<20?7:2,bomb:room.players[0].units.length?10:1,storm:room.players[0].units.length>bot.units.length?8:1,epoch:bot.epoch<3?8:4,extra:5}[c.effect]||1) + Math.random()*2;
+      legal.sort((a,b)=>score(b)-score(a));
+      playCard(room,1,legal[0].uid); sendState(room);
+      if(room.winner!==null)return;
+      if(bot.actionsUsed < (bot.extra?2:1)) return setTimeout(act,850);
+    }
+    log(room,'Бот завершил ход.'); nextTurn(room); sendState(room);
+  };
+  setTimeout(act,900);
+}
+
 io.on('connection', socket => {
   socket.on('room:create', ({name,civ}={}) => {
     if(!CIVS.includes(civ)) return fail(socket,'Выберите Россию или Францию.');
@@ -54,6 +92,15 @@ io.on('connection', socket => {
     const first=makePlayer(socket.id,name,civ); first.hasStarted=true;
     const room={code,players:[first],started:false,turn:0,round:1,log:['Комната создана. Ожидаем второго игрока.'],winner:null}; rooms.set(code,room); socket.join(code); socket.data.room=code; socket.data.slot=0;
     socket.emit('room:created',{code}); sendState(room);
+  });
+  socket.on('room:bot', ({name,civ}={}) => {
+    if(!CIVS.includes(civ))return fail(socket,'Выберите Россию или Францию.');
+    let code; do { code=Math.random().toString(36).slice(2,7).toUpperCase(); } while(rooms.has(code));
+    const botCiv=civ==='Россия'?'Франция':'Россия';
+    const human=makePlayer(socket.id,name,civ), bot=makePlayer(null,'Компьютер',botCiv);
+    human.hasStarted=true;
+    const room={code,players:[human,bot],started:true,bot:true,turn:0,round:1,log:['Вы начали дуэль против компьютерного соперника.'],winner:null};
+    rooms.set(code,room);socket.join(code);socket.data.room=code;socket.data.slot=0;sendState(room);
   });
   socket.on('room:join', ({code,name,civ}={}) => {
     code=String(code||'').trim().toUpperCase(); const room=rooms.get(code);
@@ -67,31 +114,19 @@ io.on('connection', socket => {
   });
   socket.on('game:play', ({uid}={}) => {
     const room=rooms.get(socket.data.room); if(!room||!room.started)return fail(socket,'Матч ещё не начался.');
-    const idx=socket.data.slot, p=room.players[idx], enemy=room.players[1-idx];
+    const idx=socket.data.slot, p=room.players[idx];
     if(room.turn!==idx)return fail(socket,'Сейчас ход соперника.'); if(room.winner!==null)return;
     if(p.actionsUsed >= (p.extra ? 2 : 1)) return fail(socket,'В этом ходу лимит карт исчерпан. Используйте «Мобилизацию» для дополнительного действия.');
-    const ci=p.hand.findIndex(c=>c.uid===uid); if(ci<0)return fail(socket,'Карта уже недоступна.');
-    const card=p.hand[ci]; if(card.cost>p.energy)return fail(socket,'Недостаточно энергии.');
+    const card=p.hand.find(c=>c.uid===uid); if(!card)return fail(socket,'Карта уже недоступна.');
+    if(card.cost>p.energy)return fail(socket,'Недостаточно энергии.');
     if(card.effect==='epoch'&&p.epoch>=5)return fail(socket,'Достигнута максимальная эпоха.');
     if(card.effect==='extra'&&p.extra)return fail(socket,'Мобилизация уже использована в этом ходу.');
-    p.energy-=card.cost; p.hand.splice(ci,1); p.actionsUsed++;
-    switch(card.effect){
-      case 'wall': p.wall=Math.min(150,p.wall+card.value); log(room,`${p.civ}: укрепления усилены на ${card.value}.`); break;
-      case 'repair': p.hp=Math.min(100,p.hp+card.value); log(room,`${p.civ}: замок отремонтирован.`); break;
-      case 'unit': p.units.push({id:crypto.randomUUID(),name:card.unit,hp:card.hp,maxHp:card.hp,damage:card.damage}); log(room,`${p.civ}: размещено подразделение «${card.unit}».`); break;
-      case 'bomb': enemy.units.forEach(u=>u.hp-=card.value); enemy.units=enemy.units.filter(u=>u.hp>0); log(room,`${p.civ}: бомбардировка нанесла урон подразделениям противника.`); break;
-      case 'storm': p.units=[]; enemy.units=[]; log(room,'Буря уничтожила все подразделения на поле.'); break;
-      case 'shield': p.shield=Math.min(60,p.shield+card.value); log(room,`${p.civ}: энергетический щит усилен.`); break;
-      case 'epoch': p.epoch=Math.min(5,p.epoch+1); log(room,`${p.civ} перешла в эпоху ${p.epoch}.`); break;
-      case 'extra': p.extra=true; log(room,`${p.civ}: мобилизация — можно сыграть ещё одну карту.`); break;
-    }
-    if(enemy.hp<=0)room.winner=idx;
-    sendState(room);
+    playCard(room,idx,uid);sendState(room);
   });
   socket.on('game:endTurn',()=>{
     const room=rooms.get(socket.data.room); if(!room||!room.started)return;
     const idx=socket.data.slot; if(room.turn!==idx)return fail(socket,'Сейчас ход соперника.'); if(room.winner!==null)return;
-    const p=room.players[idx]; p.extra=false; log(room,`${p.civ} завершила ход.`); nextTurn(room); sendState(room);
+    const p=room.players[idx]; p.extra=false; log(room,`${p.civ} завершила ход.`); nextTurn(room); sendState(room); if(room.bot)botTurn(room);
   });
   socket.on('game:rematch',()=>{
     const room=rooms.get(socket.data.room); if(!room||room.players.length!==2)return;
